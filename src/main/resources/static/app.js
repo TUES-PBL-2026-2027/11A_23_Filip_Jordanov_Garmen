@@ -49,7 +49,7 @@ function toGroup({ category, figures }) {
     return box;
 }
 
-/** The winner is big. The second and the third place are small lines below it. */
+/** One card with a row for each place. The first place is the biggest. */
 function toTrophy({ title, unit, best }) {
     const item = element("li");
     const places = element("ol");
@@ -57,9 +57,10 @@ function toTrophy({ title, unit, best }) {
         const row = element("li");
         const link = element("a");
         link.href = activityUrl(activityId, filters);
-        link.append(element("strong", "", units[unit](value)),
+        const result = element("span", "result");
+        result.append(element("strong", "", units[unit](value)),
             element("span", "where", `${activityName ?? format.type(type)}, ${format.date(day)}`));
-        if (index > 0) link.prepend(element("span", "place", `${index + 1}.`));
+        link.append(element("span", "medal", index + 1), result);
         row.append(link);
         places.append(row);
     });
