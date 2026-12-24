@@ -41,6 +41,15 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Every read and change checks that the data belongs to the signed-in user.
 - The first account can take over the activities from before accounts existed, if they come from the same Garmin account.
 
+## Passkeys
+- A passkey signs the user in with Face ID, a fingerprint, or the PIN of the device. The password stays as a second way.
+- The device keeps a secret key. Kinora saves only the public key, so a stolen database cannot sign anybody in.
+- The server sends a random challenge and the device signs it. Each challenge works for one try.
+- Spring Security checks the signature. Our code connects it to the accounts, the sessions, and the pages.
+- A passkey belongs to one web address. `WEB_ADDRESSES` lists the addresses. Outside localhost, passkeys need HTTPS.
+- After a move to a new address, users sign in with the password once and add the device again.
+- Each copy of the app on this computer has its own cookie name (`SESSION_COOKIE`), because browsers share cookies between ports.
+
 ## Own names and gear
 - The user can rename an activity. The name exists only in Kinora, and a sync keeps it.
 - The user adds gear and chooses the kinds of activities for it. Kinora asks about it on each of these activities.
@@ -87,6 +96,25 @@ A web app that shows a user's Garmin data in personal dashboards.
 - The local Kubernetes cluster runs in kind. It has two copies of the frontend and the backend, and one database.
 - A push to `main` starts the pipeline: test, build and push the images, deploy. The commit is the image tag.
 - See `docs/DEFENCE.md` for the commands and the demo.
+
+## Olympiad (НОИТ 2026/2027)
+From the official rules: https://edusoft.fmi.uni-sofia.bg/archive/it2027/Reglament_NOIT_2026-2027.pdf
+
+| Date | What |
+|---|---|
+| 12.12.2026, extended to 15.12.2026 | Registration of the project idea |
+| 09.01.2027 | List of the projects for the regional round |
+| 25.02.2027 | Documentation and declarations on paper to the school |
+| 01.03.2027 | Upload of the code, the documentation, and the presentation |
+| by 06.03.2027 | Regional round |
+| 17.04.2027 | List of the projects for the national round |
+| 08.05.2027 | National round: test and defence |
+
+A project must meet all of these rules, or it cannot take part:
+- It is online from one week before the regional round until one month after the final.
+- The documentation has test accounts for every role.
+- The license is GNU GPL v3, and the full code is included.
+- A declaration describes how AI tools helped (appendix 5), with the prompts and the results.
 
 ## Garmin access
 - We use the official Garmin Personal API. Each user has one API key.

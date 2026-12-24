@@ -91,6 +91,7 @@ kubectl --context kind-kinora -n kinora rollout undo deployment/backend deployme
 - **Why a StatefulSet for the database?** The pod keeps its name and its volume. There is only one copy, because two PostgreSQL servers cannot share the same files.
 - **Where does the data stay?** In the PersistentVolume. In kind it is a folder inside the cluster node. `kind delete cluster --name kinora` deletes it.
 - **Is a Secret encrypted?** No, only base64 encoded. So the real values are not in the repo. `k8s/secret.example.yaml` shows only the names.
+- **How does the sign-in without a password work?** The device keeps a secret key and signs a random challenge. The server checks it with the public key from the database.
 - **Why a self-hosted runner?** GitHub cannot reach a cluster on this computer. The runner asks GitHub for work and runs only the deploy step.
 - **Is that safe with a public repo?** The pipeline starts only from a push to `main`. A pipeline from an outside contributor needs an approval first.
 - **What happens if the new version is broken?** Failed tests stop the pipeline. If the pods do not start, the old ones keep working and `k8s/deploy.sh` goes back.
