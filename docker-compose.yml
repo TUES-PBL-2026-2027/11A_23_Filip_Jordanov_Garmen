@@ -1,0 +1,61 @@
+# The whole app: docker compose up --build --wait, then open http://localhost:8081.
+# For daily work, ./start.sh starts only the database here and runs Java directly.
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: garmin
+      POSTGRES_USER: ${DB_USER:-garmin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run ./start.sh once. It creates the .env file}
+    ports:
+      - "127.0.0.1:5434:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USER:-garmin}", "-d", "garmin"]
+      interval: 2s
+      retries: 30
+    volumes:
+      - database:/var/lib/postgresql
+    networks: [data]
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://database:5432/garmin
+      DB_USER: ${DB_USER:-garmin}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Run ./start.sh once. It creates the .env file}
+      GARMIN_API_KEY: ${GARMIN_API_KEY:-}
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl, so bash opens the connection itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      retries: 30
+    networks: [data, web]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      retries: 10
+    networks: [web]
+
+# The frontend cannot reach the database.
+networks:
+  data:
+  web:
+
+volumes:
+  database:

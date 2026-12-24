@@ -1,0 +1,14 @@
+# Only the files that the images need.
+.git
+.github
+.claude
+.idea
+.vscode
+.env
+.env.*
+target
+docs
+k8s
+docker-compose.yml
+*.md
+*.log

@@ -14,6 +14,6 @@ if ! grep -q '^ENCRYPTION_KEY=.' .env; then
     printf '\n# Encrypts the API keys in the database. Do not change or lose it.\nENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> .env
 fi
 
-docker compose up -d --wait
+docker compose up -d --wait database
 echo "Open http://localhost:8080 when the app has started."
 exec ./mvnw -q spring-boot:run
