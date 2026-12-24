@@ -1,5 +1,7 @@
 # Containers, Kubernetes, and pipeline
 
+The practice sheet in Bulgarian, with the demo script and the questions, is [DEFENCE.bg.md](DEFENCE.bg.md).
+
 ## Overview
 ```
 browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (PostgreSQL, 1 pod) -> volume
@@ -17,7 +19,8 @@ browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (Postg
 | Networks and volume | `docker-compose.yml`: networks `data` and `web`, volume `database` |
 | Deployment and StatefulSet | `k8s/backend.yaml`, `k8s/frontend.yaml`, `k8s/database.yaml` |
 | ClusterIP and NodePort | `database` and `backend` are ClusterIP, `frontend` is NodePort |
-| ConfigMap and Secret | `k8s/config.yaml`; `k8s/setup.sh` creates the Secret from `.env` |
+| ConfigMap and Secret | `k8s/config.yaml`; `k8s/setup.sh` creates the Secret from `.env`, with the connection string |
+| Database only for the backend | `k8s/network.yaml` (NetworkPolicy); in Docker Compose, two networks |
 | PV and PVC | `k8s/storage.yaml` |
 | Pipeline | `.github/workflows/pipeline.yml` |
 
@@ -30,7 +33,12 @@ browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (Postg
 - **Pipeline:** a robot on GitHub. After each push it tests the code, builds the boxes, and gives them to Kubernetes.
 
 ## Before the defence
-1. Start the cluster:
+The day before, do the whole live demo once. This also keeps the runner registered and up to date.
+Record it with a screen recorder, in case the internet fails.
+
+On the day, check `git switch main`, `git pull`, and `git status` first. You need the internet.
+
+1. Start the cluster. After the computer was off, it needs about 1.5 minutes. Some pods then show restarts, which is normal:
    ```bash
    k8s/setup.sh
    ```
@@ -48,10 +56,10 @@ browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (Postg
    ```
 
 ## Live demo
-1. Open http://localhost:8082.
+1. Open http://localhost:8082/welcome.html. The main address shows the dashboard when you are signed in.
 2. Change a visible text, for example "Your ski days, rides, and gear in one place." in `src/main/resources/static/welcome.html`.
 3. Commit and push to `main`.
-4. Open the Actions tab on GitHub and show the three stages: build and test, images, deploy.
+4. Open the Actions tab on GitHub and show the three stages: build and test, images, deploy. All take about 3 minutes.
 5. Watch the rolling update: a new pod starts first, and only then an old one stops.
    ```bash
    kubectl --context kind-kinora -n kinora get pods --watch
@@ -63,15 +71,29 @@ Image tag, which is the commit:
 ```bash
 kubectl --context kind-kinora -n kinora get deployments -o wide
 ```
-Logs:
+Logs of both backend pods. The frontend log shows each request:
 ```bash
-kubectl --context kind-kinora -n kinora logs deployment/backend --tail=30
+kubectl --context kind-kinora -n kinora logs -l app=backend -c backend --prefix --tail=15
+```
+```bash
+kubectl --context kind-kinora -n kinora logs deployment/frontend --tail=10
 ```
 Variables. This shows only the names, because the values of the Secret must stay private:
 ```bash
 kubectl --context kind-kinora -n kinora exec deployment/backend -c backend -- sh -c 'env | cut -d= -f1 | sort'
 ```
-Saved data. Count, delete the database pod, wait, and count again:
+The settings from the ConfigMap, which are not secret, and the Secret without its values:
+```bash
+kubectl --context kind-kinora -n kinora exec deployment/backend -c backend -- printenv DB_NAME DB_USER SESSION_COOKIE
+```
+```bash
+kubectl --context kind-kinora -n kinora describe secret kinora-secrets
+```
+The frontend cannot reach the database:
+```bash
+kubectl --context kind-kinora -n kinora exec deployment/frontend -- nc -z -w 3 database 5432 || echo "no connection"
+```
+Saved data. Count, delete the database pod, wait, and count again. With one database, the app pauses for about 10 seconds, but nothing is lost. If `wait` says `NotFound`, run it again:
 ```bash
 kubectl --context kind-kinora -n kinora exec database-0 -- psql -U garmin garmin -c "select count(*) from activities"
 ```
@@ -81,12 +103,14 @@ kubectl --context kind-kinora -n kinora delete pod database-0
 ```bash
 kubectl --context kind-kinora -n kinora wait --for=condition=ready pod/database-0 --timeout=90s
 ```
-Go back to the previous version:
+Go back to the previous version. Kubernetes prints a warning about `last-applied-configuration`. It is expected, and the next pipeline run installs the files again:
 ```bash
 kubectl --context kind-kinora -n kinora rollout undo deployment/backend deployment/frontend
 ```
 
 ## Questions the teacher can ask
+- **What if a backend pod stops?** Kubernetes starts a new one. The other pod answers meanwhile, and users stay signed in, because sessions are in the database.
+- **Which user runs in each container?** Backend: 10001. Frontend: nginx. The database server runs as `postgres`.
 - **Why two backend pods?** One can stop or update while the other one answers.
 - **Why a StatefulSet for the database?** The pod keeps its name and its volume. There is only one copy, because two PostgreSQL servers cannot share the same files.
 - **Where does the data stay?** In the PersistentVolume. In kind it is a folder inside the cluster node. `kind delete cluster --name kinora` deletes it.
