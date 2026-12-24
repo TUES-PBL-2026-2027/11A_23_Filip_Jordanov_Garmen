@@ -22,10 +22,14 @@ public class TrainingController {
         this.goals = goals;
     }
 
-    /** @param today the date where the user is. The server can be in another time zone. */
+    /**
+     * @param today the date where the user is. The server can be in another time zone.
+     * @param open false in the evening, so that today gets no suggestion
+     */
     @GetMapping("/api/training")
-    public Training training(@AuthenticationPrincipal SignedInUser user, @RequestParam LocalDate today) {
-        return Training.of(activities.findAll(user.id()), goals.find(user.id()), today);
+    public Training training(@AuthenticationPrincipal SignedInUser user, @RequestParam LocalDate today,
+            @RequestParam(defaultValue = "true") boolean open) {
+        return Training.of(activities.findAll(user.id()), goals.find(user.id()), today, open);
     }
 
     @PutMapping(path = "/api/training/goal", consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -36,7 +36,7 @@ class TrainingTest {
                 activity("tooShort", "backcountry_skiing", TODAY.minusDays(5), 30, climb(100, 5)),
                 activity("old", "backcountry_skiing", TODAY.minusDays(200), 120, climb(600, 60)));
 
-        var progress = Training.of(all, Optional.of(GOAL), TODAY).goal();
+        var progress = Training.of(all, Optional.of(GOAL), TODAY, true).goal();
 
         assertThat(progress.best().activityId()).isEqualTo("fast");
         assertThat(progress.best().goalMinutes()).isCloseTo(66.7, within(0.1));
@@ -52,7 +52,7 @@ class TrainingTest {
                 activity("park", "running", TODAY.minusDays(2), 10),
                 activity("boat", "boating_v2", TODAY.minusDays(1), 90));
 
-        var training = Training.of(all, Optional.empty(), TODAY);
+        var training = Training.of(all, Optional.empty(), TODAY, true);
 
         assertThat(training.monday()).isEqualTo(LocalDate.of(2027, 1, 4));
         assertThat(training.week().days()).isEqualTo(1);
@@ -67,7 +67,7 @@ class TrainingTest {
                 activity("short", "running", TODAY.minusDays(3), 30),
                 activity("long", "backcountry_skiing", TODAY.minusDays(1), 150));
 
-        var plan = Training.of(all, Optional.of(GOAL), TODAY).plan();
+        var plan = Training.of(all, Optional.of(GOAL), TODAY, true).plan();
 
         assertThat(plan).extracting(session -> session.done() == null ? null : session.done().id())
                 .containsExactly("long", "short", null);
@@ -77,16 +77,35 @@ class TrainingTest {
     void aShortActivityIsNotTheLongSession() {
         var all = List.of(activity("short", "running", TODAY.minusDays(3), 40));
 
-        var plan = Training.of(all, Optional.of(GOAL), TODAY).plan();
+        var plan = Training.of(all, Optional.of(GOAL), TODAY, true).plan();
 
         assertThat(plan.get(0).done()).isNull();
         assertThat(plan.get(1).done().id()).isEqualTo("short");
     }
 
     @Test
+    void afterFourRestDaysTheRestOfTheWeekGetsThreeWorkouts() {
+        var days = Training.of(List.of(), Optional.empty(), TODAY, false).days();
+
+        assertThat(days.subList(0, 4)).allSatisfy(day -> assertThat(day.suggestion()).isNull());
+        assertThat(days.subList(4, 7)).extracting(day -> day.suggestion().effort())
+                .containsExactly(Training.Effort.THRESHOLD, Training.Effort.LONG, Training.Effort.HARD);
+    }
+
+    @Test
+    void trainingDaysAlreadyDoneLeaveLessToSuggest() {
+        var all = List.of(activity("a", "running", TODAY.minusDays(3), 40), activity("b", "running", TODAY.minusDays(1), 40));
+
+        var days = Training.of(all, Optional.empty(), TODAY, true).days();
+
+        assertThat(days.subList(3, 7)).extracting(day -> day.suggestion().effort())
+                .containsExactly(Training.Effort.LONG, Training.Effort.REST, Training.Effort.REST, Training.Effort.REST);
+    }
+
+    @Test
     void everyFourthWeekIsLighter() {
-        var third = Training.of(List.of(), Optional.of(GOAL), LocalDate.of(2027, 1, 20));
-        var fourth = Training.of(List.of(), Optional.of(GOAL), LocalDate.of(2027, 1, 27));
+        var third = Training.of(List.of(), Optional.of(GOAL), LocalDate.of(2027, 1, 20), true);
+        var fourth = Training.of(List.of(), Optional.of(GOAL), LocalDate.of(2027, 1, 27), true);
 
         assertThat(third.lightWeek()).isFalse();
         assertThat(third.plan().get(0).what()).startsWith("110 minutes");

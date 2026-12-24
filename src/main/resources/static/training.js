@@ -1,11 +1,12 @@
 // Shows the training week, the goal, and the plan. Java calculates all of it.
 
 const goalForm = byId("goal-form");
+const effortTexts = { THRESHOLD: "Threshold", LONG: "Long and easy", HARD: "Hard", TEST: "Test", REST: "Rest" };
 
 /** Today where the user is, as 2026-12-24. */
 const localToday = () => new Date().toLocaleDateString("sv-SE");
 
-function toDay({ date, activities }) {
+function toDay({ date, activities, suggestion }) {
     const item = element("li", date === localToday() ? "today" : "");
     item.append(element("strong", "", dateText(date, { weekday: "short", day: "numeric" })));
     for (const activity of activities) {
@@ -14,7 +15,13 @@ function toDay({ date, activities }) {
         link.prepend(element("span", `swatch ${activity.category}`));
         item.append(link);
     }
-    if (activities.length === 0) item.append(element("span", "muted", date > localToday() ? "" : "Rest"));
+    if (suggestion && suggestion.effort !== "REST") {
+        item.classList.add("suggested");
+        item.append(element("span", `effort ${suggestion.effort}`, effortTexts[suggestion.effort]),
+            element("span", "muted", suggestion.what));
+    } else if (activities.length === 0) {
+        item.append(element("span", "muted", "Rest"));
+    }
     return item;
 }
 
@@ -86,7 +93,7 @@ function showTraining({ monday, days, week, lastWeek, records, goal, plan, light
 
 async function loadTraining() {
     try {
-        showTraining(await getJson(`/api/training?today=${localToday()}`));
+        showTraining(await getJson(`/api/training?today=${localToday()}&open=${new Date().getHours() < 18}`));
     } catch (error) {
         console.error(error);
         message.textContent = "The app could not load your training week.";

@@ -395,3 +395,8 @@ svg.line circle { fill: var(--accent); }
 #join-box label { display: grid; }
 @media (max-width: 45rem) { .rankings { grid-template-columns: 1fr; } }
 .off { display: none !important; }
+.week-days li.suggested { border: 1px dashed var(--muted); }
+.effort { align-self: start; padding: 0 0.375rem; border-radius: 0.375rem; font-weight: 700; background: var(--hover); }
+.effort.THRESHOLD { background: color-mix(in srgb, #f2a600 30%, var(--page)); }
+.effort.HARD, .effort.TEST { background: color-mix(in srgb, var(--accent) 30%, var(--page)); }
+.effort.LONG { background: color-mix(in srgb, #00a888 30%, var(--page)); }

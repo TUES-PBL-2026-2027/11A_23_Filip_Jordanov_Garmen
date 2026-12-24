@@ -31,7 +31,14 @@ public record Training(
     /** Older climbs do not tell the user's shape today. */
     static final int RECENT_DAYS = 90;
 
-    public record Day(LocalDate date, List<Done> activities) {
+    /** @param suggestion what to do on a day that is still open, or null */
+    public record Day(LocalDate date, List<Done> activities, Suggestion suggestion) {
+    }
+
+    public enum Effort { THRESHOLD, LONG, HARD, TEST, REST }
+
+    /** @param what the workout in a few words */
+    public record Suggestion(Effort effort, String what) {
     }
 
     public record Done(String id, String name, String type, Category category, double seconds, Double climbMeters) {
@@ -60,24 +67,65 @@ public record Training(
     public record Session(String title, String what, Done done) {
     }
 
-    static Training of(List<Activity> all, Optional<Goal> goal, LocalDate today) {
+    /** @param todayOpen true when there is still time to train today */
+    static Training of(List<Activity> all, Optional<Goal> goal, LocalDate today, boolean todayOpen) {
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         List<Activity> training = all.stream().filter(Training::isTraining).toList();
         List<Activity> week = between(training, monday, monday.plusDays(7));
         List<Day> days = IntStream.range(0, 7).mapToObj(monday::plusDays)
                 .map(date -> new Day(date, week.stream().filter(activity -> activity.day().equals(date))
                         .sorted(Comparator.comparing(Activity::startedLocal))
-                        .map(Training::done).toList()))
+                        .map(Training::done).toList(), null))
                 .toList();
         long weekNumber = goal.map(target -> ChronoUnit.WEEKS.between(
                 target.created().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), monday)).orElse(0L);
         boolean light = weekNumber % 4 == 3;
-        return new Training(monday, days, totals(week),
+        LocalDate firstOpen = todayOpen ? today : today.plusDays(1);
+        return new Training(monday, suggest(days, firstOpen, (int) Math.max(0, weekNumber), light && goal.isPresent()),
+                totals(week),
                 totals(between(training, monday.minusDays(7), monday)),
                 records(training, week, monday),
                 goal.map(target -> progress(target, all, today)).orElse(null),
                 goal.map(target -> plan(target, week, (int) Math.max(0, weekNumber), light)).orElse(List.of()),
                 light && goal.isPresent());
+    }
+
+    /**
+     * Three training days a week: one threshold session, one long and easy, and one short and hard. Hard sessions never follow each other. The other open days are for rest.
+     * A day that is done counts for one of the three.
+     */
+    private static List<Day> suggest(List<Day> days, LocalDate firstOpen, int weekNumber, boolean light) {
+        int steps = weekNumber - weekNumber / 4;
+        var threshold = new Suggestion(Effort.THRESHOLD,
+                light ? "1 × 10 min, comfortably hard" : (steps < 6 ? 2 : 3) + " × 12 min, comfortably hard");
+        var easy = new Suggestion(Effort.LONG,
+                (light ? 60 : Math.min(180, 90 + 10 * steps)) + " min, easy enough to talk");
+        var hard = light ? new Suggestion(Effort.TEST, "Time your usual climb")
+                : new Suggestion(Effort.HARD, Math.min(8, 4 + steps / 2) + " × 4 min uphill, short and hard");
+        var rest = new Suggestion(Effort.REST, "Rest");
+
+        long trained = days.stream().filter(day -> !day.activities().isEmpty()).count();
+        List<LocalDate> open = days.stream()
+                .filter(day -> !day.date().isBefore(firstOpen) && day.activities().isEmpty())
+                .map(Day::date).toList();
+        // The long day goes between the two harder ones. With one day left, the long one is the most useful.
+        List<Suggestion> wanted = new ArrayList<>(switch ((int) Math.max(0, 3 - trained)) {
+            case 3 -> List.of(threshold, easy, hard);
+            case 2 -> List.of(threshold, easy);
+            case 1 -> List.of(easy);
+            default -> List.<Suggestion>of();
+        });
+        if (open.size() < wanted.size()) {
+            wanted = new ArrayList<>(open.size() == 2 ? List.of(threshold, easy) : List.of(easy));
+        }
+        List<Suggestion> plan = new ArrayList<>(wanted);
+        while (plan.size() < open.size()) {
+            plan.add(rest);
+        }
+        return days.stream().map(day -> {
+            int place = open.indexOf(day.date());
+            return place < 0 ? day : new Day(day.date(), day.activities(), plan.get(place));
+        }).toList();
     }
 
     /** A boat with a motor is not training. */
