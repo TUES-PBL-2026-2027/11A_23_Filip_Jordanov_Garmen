@@ -1,0 +1,26 @@
+# The database files. They stay when the database pod is deleted or replaced.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: kinora-database
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: kinora
+  hostPath:
+    path: /var/local/kinora-database
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: database
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kinora
+  volumeName: kinora-database
+  resources:
+    requests:
+      storage: 2Gi

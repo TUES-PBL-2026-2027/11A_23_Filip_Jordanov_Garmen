@@ -1,0 +1,19 @@
+# Everything that runs in the cluster: kubectl apply -k k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kinora
+resources:
+  - namespace.yaml
+  - config.yaml
+  - storage.yaml
+  - database.yaml
+  - backend.yaml
+  - frontend.yaml
+images:
+  # k8s/deploy.sh replaces "latest" with the commit of the new version.
+  - name: kinora-backend
+    newName: ghcr.io/tues-pbl-2026-2027/kinora-backend
+    newTag: latest
+  - name: kinora-frontend
+    newName: ghcr.io/tues-pbl-2026-2027/kinora-frontend
+    newTag: latest

@@ -1,0 +1,82 @@
+# Only the pods in the cluster can reach the API directly.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  progressDeadlineSeconds: 150 # after this time, a new version counts as broken
+  # An update starts a new pod first and stops an old one only when the new one works.
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: registry
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # The app needs the database at the start, so wait for it here.
+        - name: wait-for-database
+          image: postgres:18
+          command: [sh, -c, 'until pg_isready -q -h database; do sleep 1; done']
+          securityContext:
+            runAsUser: 999 # the postgres user
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: backend
+          image: kinora-backend
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: kinora-config }
+            - secretRef: { name: kinora-secrets }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 200m, memory: 384Mi }
+            limits: { memory: 640Mi }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 } # the Service stops sending requests first
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
