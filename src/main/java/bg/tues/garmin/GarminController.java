@@ -2,6 +2,7 @@ package bg.tues.garmin;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,7 +18,12 @@ public class GarminController {
 
     @GetMapping("/api/garmin/activities")
     public GarminService.Result activities() {
-        return service.recentActivities();
+        return service.savedActivities();
+    }
+
+    @PostMapping(path = "/api/garmin/sync", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public GarminService.Result sync() {
+        return service.sync();
     }
 
     /** Accepts only JSON, so a form on another website cannot send a key here. */

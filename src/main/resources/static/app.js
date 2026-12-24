@@ -1,7 +1,7 @@
 const messages = {
     NO_KEY: "Enter your Garmin API key to see your activities.",
     KEY_REJECTED: "This key did not work. Check that you copied all of it, or create a new one.",
-    RATE_LIMITED: "Garmin received too many requests. Wait a few minutes and reload the page.",
+    RATE_LIMITED: "Garmin received too many requests. Wait a few minutes, then sync again.",
     UNAVAILABLE: "Garmin did not send usable data. Try again later."
 };
 
@@ -20,7 +20,7 @@ function addRow(body, activity) {
     const show = (value, format) => value === null ? "–" : format(value);
     const row = body.insertRow();
     [
-        show(activity.startedAt, v => v.slice(0, 10)),
+        show(activity.startedAt, v => new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })),
         show(activity.name, v => v),
         show(activity.type, v => v.replaceAll("_", " ")),
         show(activity.distanceMeters, v => `${(v / 1000).toFixed(2)} km`),
@@ -39,22 +39,26 @@ const keyForm = document.getElementById("key-form");
 const keyInput = document.getElementById("key");
 const saveButton = document.getElementById("save");
 const changeKeyButton = document.getElementById("change-key");
+const syncButton = document.getElementById("sync");
 
-function showResult({ state, activities }) {
-    const connected = state === "CONNECTED";
+function describe(activities, total, lastSyncedAt) {
+    if (!lastSyncedAt) return "Your key is saved. Click Sync to get your activities.";
+    const time = new Date(lastSyncedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+    const count = total > activities.length
+        ? `Showing the newest ${activities.length} of ${total} saved activities.`
+        : `Saved activities: ${total}.`;
+    return `${count} Last sync: ${time}.`;
+}
+
+function showResult({ state, activities, total, lastSyncedAt }) {
     const needsKey = state === "NO_KEY" || state === "KEY_REJECTED";
     keyForm.hidden = !needsKey;
     changeKeyButton.hidden = needsKey;
+    syncButton.hidden = needsKey;
     table.hidden = activities.length === 0;
     table.tBodies[0].replaceChildren();
     activities.forEach(activity => addRow(table.tBodies[0], activity));
-    if (!connected) {
-        message.textContent = messages[state];
-    } else if (activities.length === 0) {
-        message.textContent = "Connected to Garmin. There are no activities in the last 30 days.";
-    } else {
-        message.textContent = `Connected to Garmin. Activities shown: ${activities.length}.`;
-    }
+    message.textContent = messages[state] ?? describe(activities, total, lastSyncedAt);
 }
 
 async function showActivities() {
@@ -65,10 +69,26 @@ async function showActivities() {
     }
 }
 
+async function sync() {
+    syncButton.disabled = true;
+    message.textContent = "Getting your activities from Garmin…";
+    try {
+        showResult(await getJson("/api/garmin/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+        }));
+    } catch {
+        message.textContent = "The sync did not work. Try again.";
+    } finally {
+        syncButton.disabled = false;
+    }
+}
+
 async function saveKey(event) {
     event.preventDefault();
     saveButton.disabled = true;
-    message.textContent = "Checking the key with Garmin…";
+    message.textContent = "Checking the key and getting your activities…";
     try {
         const result = await getJson("/api/garmin/key", {
             method: "PUT",
@@ -84,6 +104,7 @@ async function saveKey(event) {
     }
 }
 
+syncButton.addEventListener("click", sync);
 keyForm.addEventListener("submit", saveKey);
 changeKeyButton.addEventListener("click", () => {
     changeKeyButton.hidden = true;

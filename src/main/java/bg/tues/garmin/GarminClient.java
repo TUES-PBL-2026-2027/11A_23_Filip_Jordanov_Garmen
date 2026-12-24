@@ -47,10 +47,11 @@ public class GarminClient {
         return token == null ? "" : token.strip();
     }
 
-    public List<Activity> findActivities(String token, LocalDate from, LocalDate to, int limit) {
+    /** Reads one page of activities, newest first. "start" is the number of activities to skip. */
+    public List<Activity> findActivities(String token, LocalDate from, LocalDate to, int start, int limit) {
         JsonNode body = http.get()
                 .uri(uri -> uri.path(ACTIVITIES_PATH)
-                        .queryParam("start", 0)
+                        .queryParam("start", start)
                         .queryParam("limit", limit)
                         .queryParam("startDate", from)
                         .queryParam("endDate", to)

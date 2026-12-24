@@ -1,6 +1,11 @@
 package bg.tues.garmin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -10,10 +15,16 @@ import bg.tues.garmin.GarminService.State;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -30,12 +41,13 @@ class GarminServiceTest {
     @TempDir
     Path folder;
 
+    private final ActivityRepository repository = mock(ActivityRepository.class);
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer garmin = MockRestServiceServer.bindTo(builder).build();
 
     @Test
     void asksForKeyWhenItIsMissing() {
-        assertThat(service(" ").recentActivities().state()).isEqualTo(State.NO_KEY);
+        assertThat(service(" ").sync().state()).isEqualTo(State.NO_KEY);
     }
 
     @Test
@@ -43,10 +55,10 @@ class GarminServiceTest {
         expectToken("token-1");
         expectActivities("token-1");
 
-        var result = service("test-key").recentActivities();
+        var result = service("test-key").sync();
 
-        assertThat(result.state()).isEqualTo(State.CONNECTED);
-        assertThat(result.activities()).containsExactly(
+        assertThat(result.state()).isEqualTo(State.READY);
+        assertThat(savedActivities()).containsExactly(
                 new Activity("7", "Morning run", "running", Instant.parse("2026-12-24T05:00:00Z"),
                         1800.0, 5000.5, null, null, null, null));
         garmin.verify();
@@ -61,9 +73,9 @@ class GarminServiceTest {
         expectActivities("token-2");
 
         var service = service("test-key");
-        service.recentActivities();
+        service.sync();
 
-        assertThat(service.recentActivities().state()).isEqualTo(State.CONNECTED);
+        assertThat(service.sync().state()).isEqualTo(State.READY);
         garmin.verify();
     }
 
@@ -71,7 +83,7 @@ class GarminServiceTest {
     void reportsRejectedKey() {
         garmin.expect(header("Authorization", "ApiKey test-key")).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThat(service("test-key").recentActivities().state()).isEqualTo(State.KEY_REJECTED);
+        assertThat(service("test-key").sync().state()).isEqualTo(State.KEY_REJECTED);
     }
 
     @Test
@@ -79,7 +91,7 @@ class GarminServiceTest {
         expectToken("token-1");
         garmin.expect(header("Authorization", "Bearer token-1")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
-        assertThat(service("test-key").recentActivities().state()).isEqualTo(State.RATE_LIMITED);
+        assertThat(service("test-key").sync().state()).isEqualTo(State.RATE_LIMITED);
     }
 
     @Test
@@ -88,7 +100,7 @@ class GarminServiceTest {
         garmin.expect(header("Authorization", "Bearer token-1"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        assertThat(service("test-key").recentActivities().state()).isEqualTo(State.UNAVAILABLE);
+        assertThat(service("test-key").sync().state()).isEqualTo(State.UNAVAILABLE);
     }
 
     @Test
@@ -100,8 +112,8 @@ class GarminServiceTest {
 
         var result = service("").changeKey(" test-key\n");
 
-        assertThat(result.state()).isEqualTo(State.CONNECTED);
-        assertThat(result.activities()).hasSize(1);
+        assertThat(result.state()).isEqualTo(State.READY);
+        assertThat(savedActivities()).hasSize(1);
         assertThat(Files.readAllLines(file)).containsExactly("DB_PASSWORD=secret", "GARMIN_API_KEY=test-key");
         try (var files = Files.list(folder)) {
             assertThat(files).containsExactly(file);
@@ -123,8 +135,61 @@ class GarminServiceTest {
         assertThat(folder.resolve(".env")).doesNotExist();
     }
 
+    @Test
+    void readsAllPagesOnce() {
+        expectToken("token-1");
+        expectPage("token-1", 0, ACTIVITIES);
+        expectPage("token-1", 1, ACTIVITIES.replace("7,", "8,"));
+        expectPage("token-1", 2, ACTIVITIES);
+
+        service("test-key").sync();
+
+        assertThat(savedActivities()).extracting(Activity::id).containsExactly("7", "8");
+        garmin.verify();
+    }
+
+    @Test
+    void firstSyncReadsOneYear() {
+        expectFirstDay(LocalDate.now().minusYears(1));
+        service("test-key").sync();
+        garmin.verify();
+    }
+
+    @Test
+    void laterSyncReadsThirtyDays() {
+        when(repository.findLastSync()).thenReturn(Optional.of(Instant.now()));
+        expectFirstDay(LocalDate.now().minusDays(30));
+        service("test-key").sync();
+        garmin.verify();
+    }
+
+    @Test
+    void syncAfterLongBreakLeavesNoGap() {
+        when(repository.findLastSync()).thenReturn(Optional.of(Instant.now().minus(Duration.ofDays(90))));
+        expectFirstDay(LocalDate.ofInstant(Instant.now().minus(Duration.ofDays(90)), ZoneId.systemDefault()).minusDays(1));
+        service("test-key").sync();
+        garmin.verify();
+    }
+
+    @Test
+    void savesNothingWhenGarminFails() {
+        expectToken("token-1");
+        expectPage("token-1", 0, ACTIVITIES);
+        garmin.expect(header("Authorization", "Bearer token-1")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThat(service("test-key").sync().state()).isEqualTo(State.RATE_LIMITED);
+        verify(repository, never()).saveSync(any(), any());
+    }
+
+    private void expectFirstDay(LocalDate day) {
+        expectToken("token-1");
+        garmin.expect(requestTo(Matchers.containsString("&startDate=" + day + "&")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+    }
+
     private GarminService service(String key) {
-        return new GarminService(new GarminClient(builder), new ApiKeyFile(folder.resolve(".env")), key);
+        return new GarminService(new GarminClient(builder), new ApiKeyFile(folder.resolve(".env")),
+                repository, key);
     }
 
     private void expectToken(String token) {
@@ -133,9 +198,22 @@ class GarminServiceTest {
                 .andRespond(withSuccess(token, MediaType.TEXT_PLAIN));
     }
 
+    /** One page with an activity, then an empty page that ends the sync. */
     private void expectActivities(String token) {
-        garmin.expect(requestTo(Matchers.containsString("/activities/search/activities?start=0&limit=20&startDate=")))
+        expectPage(token, 0, ACTIVITIES);
+        expectPage(token, 1, "[]");
+    }
+
+    private void expectPage(String token, int start, String json) {
+        garmin.expect(requestTo(Matchers.containsString("/activities/search/activities?start=" + start + "&limit=50&")))
                 .andExpect(header("Authorization", "Bearer " + token))
-                .andRespond(withSuccess(ACTIVITIES, MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Activity> savedActivities() {
+        ArgumentCaptor<List<Activity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(repository).saveSync(saved.capture(), any());
+        return saved.getValue();
     }
 }
