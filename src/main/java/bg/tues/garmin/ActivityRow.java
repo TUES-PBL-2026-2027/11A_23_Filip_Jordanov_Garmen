@@ -43,7 +43,6 @@ public record ActivityRow(
         DATE(ActivityRow::startedLocal),
         NAME(row -> row.name() == null ? null : row.name().toLowerCase()),
         TYPE(ActivityRow::type),
-        SOURCE(ActivityRow::source),
         DISTANCE(ActivityRow::distanceMeters),
         TIME(ActivityRow::durationSeconds),
         ASCENT(ActivityRow::ascentMeters),

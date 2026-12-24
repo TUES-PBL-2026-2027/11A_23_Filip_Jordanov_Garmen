@@ -56,8 +56,7 @@ function showBar(bar, step) {
             show(activity.distanceMeters, format.km),
             format.time(activity.durationSeconds),
             activity.category === "ALPINE" ? activity.runs && `${activity.runs} runs`
-                : activity.ascentMeters && `${format.meters(activity.ascentMeters)} up`,
-            sourceNames[activity.source]
+                : activity.ascentMeters && `${format.meters(activity.ascentMeters)} up`
         ].filter(Boolean);
         link.append(element("span", `swatch ${activity.category}`),
             element("span", "when", step === "DAY" ? time : start.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })),

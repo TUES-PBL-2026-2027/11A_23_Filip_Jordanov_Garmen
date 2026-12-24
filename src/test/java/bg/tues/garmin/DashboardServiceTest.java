@@ -289,7 +289,7 @@ class DashboardServiceTest {
         assertThat(files.days()).isEqualTo(1);
         assertThat(files.sources()).isEqualTo(all.sources());
         assertThat(service.timeline(USER, Sport.SKIING, null, Step.DAY, Source.GARMIN).bars()).hasSize(1);
-        assertThat(service.activities(USER, Sport.ALL, null, Set.of(), "", false, Source.FILE, Sort.SOURCE, true))
+        assertThat(service.activities(USER, Sport.ALL, null, Set.of(), "", false, Source.FILE, Sort.DATE, true))
                 .extracting(ActivityRow::id).containsExactly("file");
     }
 

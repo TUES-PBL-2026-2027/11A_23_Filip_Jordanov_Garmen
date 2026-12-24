@@ -84,7 +84,7 @@ A web app that shows a user's Garmin data in personal dashboards.
   - Same: they share more than half of their time, and the distances differ by 10% at most. Kinora does not add it.
   - Maybe the same: they share the time but not the distance, or they have the same day, distance, time, and kind but another hour. Kinora shows both, and the user decides.
   - Different: Kinora adds it.
-- The list and the page of each activity show the source. A menu at the top filters the whole tab by source.
+- Only the page of an activity shows its source. A menu at the top filters the whole tab by source.
 - If Garmin later sends the same activity, it replaces the one from the file. Notes, gear, and the own name stay.
 
 ## Activity sync

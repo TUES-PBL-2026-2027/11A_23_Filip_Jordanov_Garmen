@@ -148,7 +148,6 @@ function toCells(activity) {
         format.date(activity.startedLocal),
         name,
         type,
-        sourceNames[activity.source],
         show(activity.distanceMeters, format.km),
         show(activity.durationSeconds, format.time),
         show(activity.ascentMeters, format.meters),
@@ -164,7 +163,7 @@ async function loadActivities() {
     if (request !== lastRequest) return; // a newer filter is already loading
     const showRows = count => {
         const shown = rows.slice(0, count);
-        fillTable(table, shown.map(toCells), 4);
+        fillTable(table, shown.map(toCells), 3);
         shown.forEach((activity, index) => table.tBodies[0].rows[index].classList.toggle("skipped", !activity.counted));
         byId("show-all").hidden = rows.length <= count;
     };
