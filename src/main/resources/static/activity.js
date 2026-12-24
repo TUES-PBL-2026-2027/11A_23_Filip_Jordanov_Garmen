@@ -9,33 +9,49 @@ const partNames = {
 };
 const zoneNames = ["Zone 1, warm up", "Zone 2, easy", "Zone 3, aerobic", "Zone 4, threshold", "Zone 5, maximum"];
 
+const rules = {
+    ALPINE: "every alpine day counts",
+    BACKCOUNTRY: "a backcountry day needs at least 300 m of climbing or height difference",
+    CYCLING: "a bike day needs at least 5 km"
+};
+
+const toFigures = list => list.filter(([, value]) => value !== null)
+    .map(([label, value, formatter]) => figure(label, formatter(value)));
+
 function showFigures({ summary, activity }) {
     const { details } = activity;
     const alpine = summary.category === "ALPINE";
-    const figures = [
-        [alpine ? "Skied, without lifts" : "Distance", summary.distanceMeters, format.km],
+    byId("main-figures").replaceChildren(...toFigures([
+        [alpine ? "skied, without lifts" : "distance", summary.distanceMeters, format.km],
+        ["time", activity.durationSeconds, format.time],
+        ["climbed", summary.ascentMeters, format.meters],
+        [alpine ? "runs" : "descents", summary.runs, format.count],
+        ["top speed", details.maxSpeed, format.speed]
+    ]));
+    byId("figures").replaceChildren(...toFigures([
         ["Distance with lifts", alpine ? activity.distanceMeters : null, format.km],
-        [alpine ? "Runs" : "Descents", summary.runs, format.count],
-        ["Time", activity.durationSeconds, format.time],
-        ["Moving time", details.movingSeconds, format.time],
-        ["Time with breaks", details.elapsedSeconds, format.time],
-        [alpine ? "Climb, with lifts" : "Climb", activity.elevationGainMeters, format.meters],
+        ["Climb with lifts", alpine ? activity.elevationGainMeters : null, format.meters],
         ["Descent", details.elevationLossMeters, format.meters],
         ["Highest point", details.maxElevationMeters, format.meters],
         ["Lowest point", details.minElevationMeters, format.meters],
+        ["Moving time", details.movingSeconds, format.time],
+        ["Time with breaks", details.elapsedSeconds, format.time],
         ["Average speed", details.averageSpeed, format.speed],
-        ["Top speed", details.maxSpeed, format.speed],
         ["Average heart rate", activity.averageHeartRate, format.heartRate],
         ["Highest heart rate", activity.maxHeartRate, format.heartRate],
         ["Calories", activity.calories, format.count],
         ["Steps", details.steps, format.count],
         ["Training load", details.trainingLoad, format.count]
-    ];
-    byId("figures").replaceChildren(...figures.filter(([, value]) => value !== null).map(([label, value, formatter]) => {
-        const box = element("div");
-        box.append(element("dt", "", label), element("dd", "", formatter(value)));
-        return box;
-    }));
+    ]));
+}
+
+function showDayChoice({ summary, activity }) {
+    byId("day-card").hidden = summary.category === "OTHER";
+    const reason = activity.dayChoice === null ? `Automatic rule: ${rules[summary.category]}.` : "This is your own choice.";
+    byId("day-result").textContent = `${summary.counted ? "Yes, it counts." : "No, it does not count."} ${reason}`;
+    for (const button of byId("day-choice").children) {
+        button.setAttribute("aria-pressed", button.dataset.counts === String(activity.dayChoice));
+    }
 }
 
 function showParts(splits) {
@@ -68,26 +84,48 @@ function showZones(zones) {
     }));
 }
 
+const id = new URLSearchParams(location.search).get("id") ?? "";
+const url = `/api/activities/${encodeURIComponent(id)}`;
+
 async function showActivity() {
-    const id = new URLSearchParams(location.search).get("id") ?? "";
     try {
-        const page = await getJson(`/api/activities/${encodeURIComponent(id)}`);
+        const page = await getJson(url);
         const { summary, activity } = page;
         const name = summary.name ?? "Activity";
         document.title = `${name} – Kinora`;
+        document.body.dataset.sport = { CYCLING: "CYCLING", OTHER: "ALL" }[summary.category] ?? "SKIING";
         byId("name").textContent = name;
         const start = new Date(summary.startedLocal).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" });
         byId("about").append(element("span", `swatch ${summary.category}`),
             [format.type(summary.type), start, activity.details.location].filter(Boolean).join(" · "));
         showFigures(page);
+        showDayChoice(page);
         showParts(activity.splits);
         showZones(activity.details.heartRateZoneSeconds);
         byId("content").hidden = false;
     } catch (error) {
         console.error(error);
         byId("name").textContent = "Activity not found";
-        byId("about").textContent = "Go back to the list and choose another activity.";
+        byId("about").textContent = "Go back and choose another activity.";
     }
 }
+
+byId("day-choice").addEventListener("click", async event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    try {
+        showDayChoice(await getJson(`${url}/day`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ counts: JSON.parse(button.dataset.counts) })
+        }));
+    } catch (error) {
+        console.error(error);
+        byId("day-result").textContent = "The app could not save your choice. Try again.";
+    }
+});
+
+// Go back to the same tab and season.
+if (document.referrer.startsWith(`${location.origin}/?`)) byId("back").href = document.referrer;
 
 showActivity();

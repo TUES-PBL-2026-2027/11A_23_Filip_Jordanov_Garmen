@@ -6,15 +6,28 @@
     <title>Activity – Kinora</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <a href="./">← All activities</a>
-    <header style="margin-top: 1rem">
+<body data-sport="SKIING">
+    <header class="hero one band">
+        <a id="back" href="./">← Dashboard</a>
         <h1 id="name">Loading…</h1>
-        <div id="about" class="muted"></div>
+        <div id="about"></div>
+        <dl id="main-figures" class="figures"></dl>
     </header>
-    <main id="content" hidden>
-        <section class="card"><dl id="figures" class="grid"></dl></section>
-        <section id="parts-card" class="card" hidden>
+    <main id="content" class="sections band" hidden>
+        <section id="day-card">
+            <h2>Is this a real day?</h2>
+            <p id="day-result"></p>
+            <div id="day-choice" class="choices" role="group" aria-label="Is this a real day?">
+                <button type="button" data-counts="null">Automatic</button>
+                <button type="button" data-counts="true">Yes, count it</button>
+                <button type="button" data-counts="false">No, do not count it</button>
+            </div>
+        </section>
+        <section>
+            <h2>Details</h2>
+            <dl id="figures" class="grid"></dl>
+        </section>
+        <section id="parts-card" hidden>
             <h2>Parts of this activity</h2>
             <div class="scroll">
                 <table id="parts">
@@ -23,7 +36,7 @@
                 </table>
             </div>
         </section>
-        <section id="zones-card" class="card" hidden>
+        <section id="zones-card" hidden>
             <h2>Time in heart rate zones</h2>
             <div id="zones"></div>
         </section>

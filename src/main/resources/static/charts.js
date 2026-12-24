@@ -1,6 +1,14 @@
 // Draws the charts. Java calculates all the numbers.
 
-const color = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Turns a CSS variable into a real colour, because a canvas cannot read variables. */
+function color(name) {
+    const probe = element("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const result = getComputedStyle(probe).color;
+    probe.remove();
+    return result;
+}
 
 function drawChart(id, config) {
     Chart.getChart(id)?.destroy();
@@ -13,13 +21,25 @@ function baseOptions() {
     return { responsive: true, maintainAspectRatio: false, animation: false };
 }
 
-function drawWeeks(weeks) {
-    const series = [
-        ["Alpine", "alpineMeters", "--alpine"],
-        ["Backcountry", "backcountryMeters", "--backcountry"],
-        ["Other", "otherMeters", "--other"]
-    ];
+const weekSeries = {
+    ALPINE: ["Alpine, without lifts", "alpineMeters"],
+    BACKCOUNTRY: ["Backcountry", "backcountryMeters"],
+    CYCLING: ["Cycling", "cyclingMeters"],
+    OTHER: ["Other", "otherMeters"]
+};
+
+function drawWeeks(weeks, categories) {
+    const series = categories.map(category => [...weekSeries[category], `--${category.toLowerCase()}`, category]);
     const day = date => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
+    const legend = document.getElementById("legend");
+    legend.hidden = series.length < 2;
+    legend.replaceChildren(...series.map(([label, , , category]) => {
+        const item = element("span");
+        item.append(element("span", `swatch ${category}`), label);
+        return item;
+    }));
+    document.getElementById("weeks-table").tHead.rows[0].replaceChildren(element("th", "", "Week of"),
+        ...series.map(([label]) => element("th", "number", label)));
     drawChart("weeks", {
         type: "bar",
         data: {
@@ -28,7 +48,7 @@ function drawWeeks(weeks) {
                 label,
                 data: weeks.map(week => week[key] / 1000),
                 backgroundColor: color(token),
-                borderColor: color("--card"),
+                borderColor: color("--page"),
                 borderWidth: { top: 1 },
                 borderRadius: { topLeft: 2, topRight: 2 },
                 maxBarThickness: 24
@@ -63,7 +83,7 @@ const barLabels = {
     afterDatasetsDraw(chart) {
         const { ctx } = chart;
         ctx.save();
-        ctx.fillStyle = color("--text");
+        ctx.fillStyle = color("--ink");
         ctx.font = "13px system-ui, sans-serif";
         ctx.textBaseline = "middle";
         chart.getDatasetMeta(0).data.forEach((bar, index) =>
@@ -90,7 +110,7 @@ function drawTypes(types) {
             layout: { padding: { right: 84 } },
             scales: {
                 x: { display: false },
-                y: { grid: { display: false }, border: { color: color("--line") }, ticks: { color: color("--text"), autoSkip: false } }
+                y: { grid: { display: false }, border: { color: color("--line") }, ticks: { color: color("--ink"), autoSkip: false } }
             },
             plugins: {
                 legend: { display: false },

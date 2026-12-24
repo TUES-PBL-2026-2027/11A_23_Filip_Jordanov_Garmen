@@ -13,7 +13,7 @@ const format = {
     text: value => value,
     count: value => whole.format(value),
     meters: value => `${whole.format(value)} m`,
-    km: value => `${oneDecimal.format(value / 1000)} km`,
+    km: value => `${(value < 1e6 ? oneDecimal : whole).format(value / 1000)} km`,
     speed: value => `${oneDecimal.format(value * 3.6)} km/h`,
     heartRate: value => `${whole.format(value)} bpm`,
     type: value => {
@@ -26,6 +26,18 @@ const format = {
         return minutes < 60 ? `${minutes} min` : `${whole.format(Math.floor(minutes / 60))} h ${minutes % 60} min`;
     }
 };
+
+/** Formats a value by the unit that Java sends. */
+const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time };
+
+const activityUrl = id => `activity.html?id=${encodeURIComponent(id)}`;
+
+/** A list of numbers with their names, for dl elements. */
+function figure(label, value) {
+    const box = element("div");
+    box.append(element("dt", "", label), element("dd", "", value));
+    return box;
+}
 
 /** Shows a dash when Garmin did not send the value. */
 function show(value, formatter) {
