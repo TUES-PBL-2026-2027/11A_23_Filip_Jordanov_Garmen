@@ -9,7 +9,8 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Garmin code stays behind one common interface, so another source can be added without changing the dashboards.
 
 ## Technology
-- Backend: Java, three layers (web, service, data access)
+- Backend: Java with Spring Boot and Maven, three layers (web, service, data access)
+- School rule: at least 51% of the code must be Java. We check this before each merge into main.
 - Database: PostgreSQL
 - Frontend: HTML, CSS, JavaScript, Chart.js
 - Running the app: Docker
