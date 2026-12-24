@@ -1,4 +1,4 @@
-# The whole app: docker compose up --build --wait, then open http://localhost:8081.
+# The whole app: ./run.sh, then open http://localhost:8081.
 # For daily work, ./start.sh starts only the database here and runs Java directly.
 services:
   database:
@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${DB_USER:-garmin}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Run ./start.sh once. It creates the .env file}
     ports:
-      - "127.0.0.1:5434:5432"
+      - "127.0.0.1:${DB_PORT:-5434}:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USER:-garmin}", "-d", "garmin"]
       interval: 2s
@@ -42,7 +42,7 @@ services:
       context: .
       dockerfile: docker/frontend/Dockerfile
     ports:
-      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:${WEB_PORT:-8081}:8080"
     depends_on:
       backend:
         condition: service_healthy
