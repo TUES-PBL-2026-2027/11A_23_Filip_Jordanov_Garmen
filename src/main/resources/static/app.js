@@ -12,7 +12,7 @@ const sports = {
     SKIING: {
         days: "ski days", all: "All seasons", categories: ["ALPINE", "BACKCOUNTRY"],
         caption: "Each peak is one ski day. A higher peak means more metres climbed, or skied down on alpine days.",
-        rule: "a backcountry day needs at least 300 m of climbing or height difference"
+        rule: "a backcountry day needs at least 100 m of climbing or height difference"
     },
     CYCLING: {
         days: "bike days", all: "All years", categories: ["CYCLING"],

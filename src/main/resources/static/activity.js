@@ -11,7 +11,7 @@ const zoneNames = ["Zone 1, warm up", "Zone 2, easy", "Zone 3, aerobic", "Zone 4
 
 const rules = {
     ALPINE: "every alpine day counts",
-    BACKCOUNTRY: "a backcountry day needs at least 300 m of climbing or height difference",
+    BACKCOUNTRY: "a backcountry day needs at least 100 m of climbing or height difference",
     CYCLING: "a bike day needs at least 5 km"
 };
 

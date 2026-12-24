@@ -91,6 +91,14 @@ class DashboardServiceTest {
     }
 
     @Test
+    void shortMountainTourCountsButParkDoesNot() {
+        save(activity("short", "Short tour", "backcountry_skiing", "2026-12-01T15:00", 3900.0, 290.0), park);
+
+        assertThat(service.activity("short").orElseThrow().summary().counted()).isTrue();
+        assertThat(service.activity("park").orElseThrow().summary().counted()).isFalse();
+    }
+
+    @Test
     void userChoiceWinsOverTheRule() {
         save(withChoice(park, true), withChoice(oldTour, false), withChoice(shop, true));
 

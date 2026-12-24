@@ -45,7 +45,7 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Java calculates all numbers. The browser only draws them.
 
 ### What is a real day
-- Backcountry: at least 300 m of climbing or height difference in one day. This removes short visits to a city park.
+- Backcountry: at least 100 m of climbing or height difference in one day. This removes short visits to a city park.
 - Cycling: at least 5 km in one day.
 - Alpine: every day counts.
 - The user can change the result on the page of each activity. A sync keeps this choice.

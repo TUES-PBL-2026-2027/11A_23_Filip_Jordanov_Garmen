@@ -15,8 +15,8 @@ import java.util.stream.Collectors;
  */
 public final class DayRules {
 
-    /** The least climb, or height difference, of a backcountry day. */
-    static final double TOUR_METERS = 300;
+    /** The least climb, or height difference, of a backcountry day. A city park has much less, a mountain more. */
+    static final double TOUR_METERS = 100;
     /** The least distance of a bike day. */
     static final double RIDE_METERS = 5000;
 
