@@ -90,6 +90,16 @@ gearForm.addEventListener("submit", event => {
     }, "Gear saved.");
 });
 
+function showWeather(allowed) {
+    byId("weather-state").textContent = allowed ? "On" : "Off";
+    byId("weather").hidden = false;
+    byId("weather").textContent = allowed ? "Turn off" : "Turn on";
+    byId("weather").onclick = () => attempt(async () => {
+        await send("/api/profile/weather", "PUT", { allowed: !allowed });
+        showWeather(!allowed);
+    }, allowed ? "Weather is off." : "Weather is on. Open an activity to see it.");
+}
+
 byId("cancel").addEventListener("click", () => editGear(null));
 
 byId("signout").addEventListener("click", () => attempt(async () => {
@@ -99,7 +109,8 @@ byId("signout").addEventListener("click", () => attempt(async () => {
 
 drawScenery("ALL");
 attempt(async () => {
-    const [profile, garmin] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), loadGear()]);
+    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear()]);
+    showWeather(weather.allowed);
     byId("name-form").elements.firstName.value = profile.firstName ?? "";
     byId("email").textContent = profile.email;
     showGarmin(garmin);

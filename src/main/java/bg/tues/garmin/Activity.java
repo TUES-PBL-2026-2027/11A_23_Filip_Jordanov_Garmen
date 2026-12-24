@@ -79,7 +79,7 @@ public record Activity(
         return splits.stream().filter(split -> split.type().equals(splitType)).findFirst();
     }
 
-    /** More values for the page of one activity. */
+    /** More values for the page of one activity. The start point is rounded to about 1 km. */
     public record Details(
             String location,
             Double elapsedSeconds,
@@ -91,10 +91,12 @@ public record Activity(
             Double maxSpeed,
             Double steps,
             Double trainingLoad,
-            List<Double> heartRateZoneSeconds) {
+            List<Double> heartRateZoneSeconds,
+            Double latitude,
+            Double longitude) {
 
         public static final Details EMPTY =
-                new Details(null, null, null, null, null, null, null, null, null, null, List.of());
+                new Details(null, null, null, null, null, null, null, null, null, null, List.of(), null, null);
     }
 
     /** The total of all parts of one kind, for example all lift rides. */

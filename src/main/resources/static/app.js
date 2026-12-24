@@ -9,6 +9,7 @@ const sports = {
         rule: `${everyDay} A bike day needs at least 5 km.`
     }
 };
+const kinds = { ALL: "All kinds", ALPINE: "Alpine", BACKCOUNTRY: "Backcountry", CYCLING: "Cycling", FOOT: "On foot", WATER: "Water", OTHER: "Other" };
 const steps = { DAY: "Day", WEEK: "Week", MONTH: "Month" };
 
 const message = byId("message");
@@ -19,7 +20,7 @@ const filters = {
     period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : address.get("period") === "all" ? "" : null,
     category: "", search: "", countedOnly: false, sort: "DATE", descending: true
 };
-const view = { measure: "distance", step: "" }; // an empty step lets Java choose
+const view = { measure: "distance", step: "", kind: "ALL" }; // an empty step lets Java choose
 let dashboard = null;
 let timeline = null;
 let lastRequest = 0;
@@ -48,26 +49,43 @@ function toGroup({ category, figures }) {
     return box;
 }
 
-function toTrophy({ title, value, unit, activityId, activityName, day }) {
+/** The winner is big. The second and the third place are small lines below it. */
+function toTrophy({ title, unit, best }) {
     const item = element("li");
-    const link = element("a");
-    link.href = activityUrl(activityId, filters);
-    link.append(element("span", "", title), element("strong", "", units[unit](value)),
-        element("span", "where", `${activityName ?? "Activity"}, ${format.date(day)}`));
-    item.append(link);
+    const places = element("ol");
+    best.forEach(({ value, activityId, activityName, type, day }, index) => {
+        const row = element("li");
+        const link = element("a");
+        link.href = activityUrl(activityId, filters);
+        link.append(element("strong", "", units[unit](value)),
+            element("span", "where", `${activityName ?? format.type(type)}, ${format.date(day)}`));
+        if (index > 0) link.prepend(element("span", "place", `${index + 1}.`));
+        row.append(link);
+        places.append(row);
+    });
+    item.append(element("h3", "", title), places);
     return item;
+}
+
+function showTrophies() {
+    const cases = dashboard.trophies;
+    byId("trophies-band").hidden = cases.length === 0;
+    if (cases.length === 0) return;
+    const chosen = cases.find(({ kind }) => kind === view.kind) ?? cases[0];
+    byId("kind").hidden = cases.length < 2;
+    menus.kind.set(cases.map(({ kind }) => ({ value: kind, text: kind === "ALL" && filters.sport === "SKIING" ? "All skiing" : kinds[kind] })), chosen.kind);
+    byId("trophies").replaceChildren(...chosen.trophies.map(toTrophy));
 }
 
 function showDashboard() {
     const sport = sports[filters.sport];
-    const { days, activitiesNotCounted, groups, trophies, timePerType } = dashboard;
+    const { days, activitiesNotCounted, groups, timePerType } = dashboard;
     byId("days").textContent = format.count(days);
     byId("days-label").textContent = days === 1 ? sport.days.slice(0, -1) : sport.days;
     byId("groups").replaceChildren(...groups.map(toGroup));
     byId("rule").textContent = activitiesNotCounted === 0 ? ""
         : `Not counted: ${activitiesNotCounted} short ${activitiesNotCounted === 1 ? "activity" : "activities"}. ${sport.rule}`;
-    byId("trophies-band").hidden = trophies.length === 0;
-    byId("trophies").replaceChildren(...trophies.map(toTrophy));
+    showTrophies();
     byId("types-card").hidden = filters.sport !== "ALL";
     if (filters.sport === "ALL") drawTypes(timePerType);
 }
@@ -191,6 +209,10 @@ const menus = {
     step: dropdown(byId("step"), "Per", value => {
         view.step = value;
         refresh(loadTimeline);
+    }),
+    kind: dropdown(byId("kind"), "For", value => {
+        view.kind = value;
+        showTrophies();
     }),
     category: dropdown(byId("category"), "Type", value => {
         filters.category = value;

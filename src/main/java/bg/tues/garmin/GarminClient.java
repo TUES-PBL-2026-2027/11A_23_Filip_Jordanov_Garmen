@@ -128,7 +128,9 @@ public class GarminClient {
                 number(item.path("maxSpeed")),
                 number(item.path("steps")),
                 number(item.path("activityTrainingLoad")),
-                zones.size() == 5 ? List.copyOf(zones) : List.of());
+                zones.size() == 5 ? List.copyOf(zones) : List.of(),
+                rounded(item.path("startLatitude")),
+                rounded(item.path("startLongitude")));
     }
 
     private static List<Split> toSplits(JsonNode list) {
@@ -163,6 +165,11 @@ public class GarminClient {
 
     private static String text(JsonNode value) {
         return value.isString() || value.isNumber() ? value.asString() : null;
+    }
+
+    /** Two decimals are about 1 km. The app never keeps the exact start. */
+    private static Double rounded(JsonNode degrees) {
+        return degrees.isNumber() ? Math.round(degrees.doubleValue() * 100) / 100.0 : null;
     }
 
     private static Double number(JsonNode value) {

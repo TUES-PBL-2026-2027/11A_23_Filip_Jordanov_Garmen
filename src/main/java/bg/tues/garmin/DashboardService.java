@@ -4,7 +4,6 @@ import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
 import bg.tues.garmin.Dashboard.PeriodDays;
-import bg.tues.garmin.Dashboard.Trophy;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
 import java.time.LocalDate;
@@ -16,7 +15,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 /** Calculates totals, trophies and chart numbers, and filters the activity table. */
@@ -45,7 +43,7 @@ public class DashboardService {
                 days(counted),
                 chosen.size() - counted.size(),
                 groups(sport, counted),
-                trophies(sport, counted),
+                Trophies.of(sport, counted),
                 timePerType(counted));
     }
 
@@ -168,41 +166,6 @@ public class DashboardService {
                     new Figure("moved, without lifts", sum(counted, Activity::ownDistanceMeters), Unit.DISTANCE),
                     new Figure("active", sum(counted, Activity::durationSeconds), Unit.TIME))));
         };
-    }
-
-    private static List<Trophy> trophies(Sport sport, List<Activity> counted) {
-        List<Activity> alpine = inCategory(counted, Category.ALPINE);
-        List<Activity> tours = inCategory(counted, Category.BACKCOUNTRY);
-        Function<Activity, Double> topSpeed = activity -> activity.details().maxSpeed();
-        Function<Activity, Double> highestPoint = activity -> activity.details().maxElevationMeters();
-        Stream<Optional<Trophy>> trophies = switch (sport) {
-            case SKIING -> Stream.of(
-                    best("Top speed", counted, topSpeed, Unit.SPEED),
-                    best("Most runs", alpine, activity -> activity.runs().map(run -> (double) run.count()).orElse(null), Unit.COUNT),
-                    best("Longest alpine day", alpine, Activity::ownDistanceMeters, Unit.DISTANCE),
-                    best("Longest tour", tours, Activity::distanceMeters, Unit.DISTANCE),
-                    best("Biggest climb", tours, Activity::ownAscentMeters, Unit.METERS),
-                    best("Highest point", counted, highestPoint, Unit.METERS));
-            case CYCLING -> Stream.of(
-                    best("Top speed", counted, topSpeed, Unit.SPEED),
-                    best("Longest ride", counted, Activity::distanceMeters, Unit.DISTANCE),
-                    best("Most time on the bike", counted, Activity::durationSeconds, Unit.TIME),
-                    best("Biggest climb", counted, Activity::elevationGainMeters, Unit.METERS),
-                    best("Biggest descent", counted, activity -> activity.details().elevationLossMeters(), Unit.METERS),
-                    best("Highest point", counted, highestPoint, Unit.METERS));
-            case ALL -> Stream.of(
-                    best("Longest distance", counted, Activity::ownDistanceMeters, Unit.DISTANCE),
-                    best("Longest time", counted, Activity::durationSeconds, Unit.TIME),
-                    best("Highest point", counted, highestPoint, Unit.METERS));
-        };
-        return trophies.flatMap(Optional::stream).toList();
-    }
-
-    private static Optional<Trophy> best(String title, List<Activity> activities, Function<Activity, Double> value, Unit unit) {
-        return activities.stream()
-                .filter(activity -> value.apply(activity) != null && value.apply(activity) > 0)
-                .max(Comparator.comparing(value))
-                .map(activity -> new Trophy(title, value.apply(activity), unit, activity.id(), activity.displayName(), activity.day()));
     }
 
     /** Two activities on the same day are one day. */

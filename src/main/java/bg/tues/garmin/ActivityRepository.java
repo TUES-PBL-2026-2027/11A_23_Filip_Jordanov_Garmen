@@ -35,7 +35,7 @@ public class ActivityRepository {
             "elapsed_seconds", "moving_seconds", "elevation_loss_meters", "min_elevation_meters",
             "max_elevation_meters", "avg_speed_mps", "max_speed_mps", "steps", "training_load",
             "hr_zone_1_seconds", "hr_zone_2_seconds", "hr_zone_3_seconds", "hr_zone_4_seconds",
-            "hr_zone_5_seconds");
+            "hr_zone_5_seconds", "latitude", "longitude");
 
     private static final String SAVE_ACTIVITY = "INSERT INTO activities (connection_id, external_id, "
             + String.join(", ", COLUMNS) + ") VALUES (:connection_id, :external_id, "
@@ -153,6 +153,8 @@ public class ActivityRepository {
             List<Double> zones = details.heartRateZoneSeconds();
             values.put("hr_zone_" + zone + "_seconds", zones.size() < zone ? null : rounded(zones.get(zone - 1)));
         }
+        values.put("latitude", details.latitude());
+        values.put("longitude", details.longitude());
         return values;
     }
 
@@ -205,7 +207,9 @@ public class ActivityRepository {
                 number(row, "max_speed_mps"),
                 number(row, "steps"),
                 number(row, "training_load"),
-                zones.stream().anyMatch(Objects::isNull) ? List.of() : List.copyOf(zones));
+                zones.stream().anyMatch(Objects::isNull) ? List.of() : List.copyOf(zones),
+                number(row, "latitude"),
+                number(row, "longitude"));
     }
 
     private static Split toSplit(ResultSet row) throws SQLException {

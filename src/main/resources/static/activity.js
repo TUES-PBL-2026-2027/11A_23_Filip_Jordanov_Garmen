@@ -147,9 +147,87 @@ function showGear(gear) {
     }));
 }
 
+const noteForm = byId("note-form");
+let savedNote = null;
+
+const writtenNote = () => ({ note: noteForm.elements.note.value, link: noteForm.elements.link.value });
+const noteChanged = () => savedNote !== null && JSON.stringify(writtenNote()) !== JSON.stringify(savedNote);
+
+function showNote({ note, link }) {
+    noteForm.elements.note.value = note ?? "";
+    noteForm.elements.link.value = link ?? "";
+    savedNote = writtenNote();
+    byId("open-link").hidden = !link;
+    if (!link) return;
+    byId("open-link").href = link;
+    byId("open-link").textContent = `Open ${new URL(link).hostname.replace(/^www\./, "")}`;
+}
+
+noteForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    try {
+        showNote(await send(`${url}/note`, "PUT", writtenNote()));
+        byId("note-state").textContent = "Saved.";
+    } catch (error) {
+        console.error(error);
+        byId("note-state").textContent = error.status === 400
+            ? "This link is not a web address. Copy it again from your browser." : "The app could not save your notes. Try again.";
+    }
+});
+noteForm.addEventListener("input", () => { byId("note-state").textContent = noteChanged() ? "Not saved yet." : ""; });
+
+// The browser asks before it throws away text that is not saved.
+addEventListener("beforeunload", event => { if (noteChanged()) event.preventDefault(); });
+
+const weatherProblems = {
+    OFF: "Kinora can show the weather during your activities. For this, it sends the date, the height, and the place, rounded to about 1 km, of each activity that you open to Open-Meteo, a free weather service. It does not send your name.",
+    NO_PLACE: "Kinora does not know where this activity was. Click Sync on the dashboard once. Indoor activities have no weather.",
+    UNAVAILABLE: "The weather is not available now. Try again later."
+};
+
+async function loadWeather() {
+    const { state, weather, elevationMeters } = await getJson(`${url}/weather`);
+    const ready = state === "READY";
+    byId("weather-text").textContent = ready ? "" : weatherProblems[state];
+    byId("weather-text").hidden = ready;
+    byId("weather-on").hidden = state !== "OFF";
+    byId("weather").hidden = byId("weather-source").hidden = !ready;
+    if (!ready) return;
+    const { text, minTemperature, maxTemperature, feelsLike, maxWindKmh, maxGustsKmh, rainMm, snowfallCm } = weather;
+    const [low, high] = [format.degrees(minTemperature), format.degrees(maxTemperature)];
+    byId("weather").replaceChildren(...toFigures([
+        ["Sky", text, format.text],
+        ["Temperature", low === high ? `${low} °C` : `${low} to ${high} °C`, format.text],
+        ["Felt like, coldest", feelsLike, value => `${format.degrees(value)} °C`],
+        ["Strongest wind", maxWindKmh, value => `${format.count(value)} km/h`],
+        ["Strongest gust", maxGustsKmh, value => `${format.count(value)} km/h`],
+        ["Rain", rainMm || null, value => `${oneDecimal.format(value)} mm`],
+        ["New snow", snowfallCm || null, value => `${oneDecimal.format(value)} cm`]
+    ]));
+    byId("weather-place").textContent = elevationMeters === null ? "Calculated for the start."
+        : `Calculated for ${format.meters(elevationMeters)}, your highest point.`;
+}
+
+const showWeather = () => loadWeather().catch(error => {
+    console.error(error);
+    byId("weather-text").textContent = weatherProblems.UNAVAILABLE;
+});
+
+byId("weather-on").addEventListener("click", async () => {
+    try {
+        await send("/api/profile/weather", "PUT", { allowed: true });
+        byId("weather-on").hidden = true;
+        byId("weather-text").textContent = "Loading…";
+        await showWeather();
+    } catch (error) {
+        console.error(error);
+        byId("weather-text").textContent = "The app could not save your choice. Try again.";
+    }
+});
+
 async function showActivity() {
     try {
-        const page = await getJson(`${url}?sport=${encodeURIComponent(place.sport)}`);
+        const [page, note] = await Promise.all([getJson(`${url}?sport=${encodeURIComponent(place.sport)}`), getJson(`${url}/note`)]);
         const { summary, activity } = page;
         drawScenery({ CYCLING: "CYCLING", OTHER: "ALL" }[summary.category] ?? "SKIING");
         showName(page);
@@ -161,7 +239,9 @@ async function showActivity() {
         showDayChoice(page);
         showParts(activity.splits);
         showZones(activity.details.heartRateZoneSeconds);
+        showNote(note);
         byId("content").hidden = false;
+        showWeather();
     } catch (error) {
         console.error(error);
         byId("name").textContent = "Activity not found";
@@ -197,7 +277,7 @@ byId("name-form").addEventListener("submit", async event => {
 
 // The arrow keys open the previous and the next activity.
 document.addEventListener("keydown", event => {
-    if (event.target.matches("input") || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.matches("input, textarea") || event.altKey || event.ctrlKey || event.metaKey) return;
     const link = { ArrowLeft: byId("previous"), ArrowRight: byId("next") }[event.key];
     if (link && !link.hidden) link.click();
 });

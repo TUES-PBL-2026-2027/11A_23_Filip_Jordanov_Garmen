@@ -10,9 +10,10 @@ import bg.tues.garmin.ActivityRow.Sort;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
 import bg.tues.garmin.Dashboard.PeriodDays;
-import bg.tues.garmin.Dashboard.Trophy;
+import bg.tues.garmin.Dashboard.TrophyCase;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
+import bg.tues.garmin.Dashboard.Winner;
 import bg.tues.garmin.Sport.Period;
 import bg.tues.garmin.Timeline.Bar;
 import bg.tues.garmin.Timeline.Part;
@@ -79,9 +80,41 @@ class DashboardServiceTest {
                 new Figure("ridden", 100000.0, Unit.DISTANCE),
                 new Figure("climbed", 1600.0, Unit.METERS),
                 new Figure("on the bike", 7200.0, Unit.TIME))));
-        assertThat(dashboard.trophies()).contains(
-                new Trophy("Longest ride", 60000.0, Unit.DISTANCE, "road", "Road", LocalDate.parse("2026-10-31")),
-                new Trophy("Biggest climb", 900.0, Unit.METERS, "enduro", "Trail", LocalDate.parse("2026-08-22")));
+        assertThat(dashboard.trophies()).singleElement().satisfies(trophies -> {
+            assertThat(trophies.kind()).isEqualTo("CYCLING");
+            assertThat(winners(trophies, "Longest ride")).containsExactly("road", "enduro");
+            assertThat(winners(trophies, "Biggest climb")).containsExactly("enduro", "road");
+        });
+    }
+
+    @Test
+    void boatDoesNotWinAgainstSportOnLand() {
+        save(road, run, resort, activity("boat", "Sea", "boating_v2", "2026-07-01T09:00", 77000.0, null));
+
+        List<TrophyCase> cases = service.dashboard(USER, Sport.ALL, null).trophies();
+
+        assertThat(cases).extracting(TrophyCase::kind).containsExactly("ALL", "ALPINE", "CYCLING", "FOOT", "WATER");
+        assertThat(winners(cases.getFirst(), "Longest distance on land")).containsExactly("road", "resort", "run");
+        assertThat(winners(cases.getLast(), "Longest distance")).containsExactly("boat");
+    }
+
+    @Test
+    void wrongSpeedOnFootDoesNotWin() {
+        save(withSpeed(run, 39.7), withSpeed(road, 16.0));
+
+        assertThat(winners(service.dashboard(USER, Sport.ALL, null).trophies().getFirst(), "Top speed on skis or a bike"))
+                .containsExactly("road");
+    }
+
+    private static Activity withSpeed(Activity a, double speed) {
+        var details = new Details(null, null, null, null, null, null, null, speed, null, null, List.of(), null, null);
+        return new Activity(a.id(), a.name(), a.type(), a.startedAt(), a.startedLocal(), a.durationSeconds(),
+                a.distanceMeters(), a.elevationGainMeters(), null, null, null, details, a.splits(), null, null);
+    }
+
+    private static List<String> winners(TrophyCase trophies, String title) {
+        return trophies.trophies().stream().filter(trophy -> trophy.title().equals(title))
+                .flatMap(trophy -> trophy.best().stream()).map(Winner::activityId).toList();
     }
 
     @Test
@@ -109,7 +142,7 @@ class DashboardServiceTest {
 
     @Test
     void heightDifferenceCountsWhenGarminRecordsLittleClimb() {
-        var details = new Details(null, null, null, null, 1400.0, 1873.0, null, null, null, null, List.of());
+        var details = new Details(null, null, null, null, 1400.0, 1873.0, null, null, null, null, List.of(), null, null);
         save(new Activity("low", "Tour", "backcountry_skiing", oldTour.startedAt(), oldTour.startedLocal(), 3600.0,
                 5200.0, 124.0, null, null, null, details, List.of(), null, null));
 

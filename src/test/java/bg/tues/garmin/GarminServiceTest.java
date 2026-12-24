@@ -42,7 +42,7 @@ class GarminServiceTest {
     private static final String ACTIVITIES = """
             [{"activityId": 7, "activityName": "Morning run", "activityType": {"typeKey": "running"},
               "startTimeGMT": "2026-12-24 05:00:00", "startTimeLocal": "2026-12-24 07:00:00",
-              "distance": 5000.5, "duration": 1800.0, "locationName": "Sofia", "ownerFullName": "Test Person",
+              "distance": 5000.5, "duration": 1800.0, "locationName": "Sofia", "startLatitude": 42.69751, "startLongitude": 23.32415, "ownerFullName": "Test Person",
               "splitSummaries": [{"splitType": "SKI_RUN_SPLIT", "noOfSplits": 11, "elevationLoss": 900.0}]}]
             """;
 
@@ -70,7 +70,7 @@ class GarminServiceTest {
         assertThat(savedActivities()).containsExactly(
                 new Activity("7", "Morning run", "running", Instant.parse("2026-12-24T05:00:00Z"),
                         LocalDateTime.parse("2026-12-24T07:00:00"), 1800.0, 5000.5, null, null, null, null,
-                        new Details("Sofia", null, null, null, null, null, null, null, null, null, List.of()),
+                        new Details("Sofia", null, null, null, null, null, null, null, null, null, List.of(), 42.7, 23.32),
                         List.of(new Split("SKI_RUN_SPLIT", 11, null, null, null, 900.0, null)), null, null));
         garmin.verify();
     }

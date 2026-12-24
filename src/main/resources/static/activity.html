@@ -26,6 +26,25 @@
         <dl id="main-figures" class="figures"></dl>
     </header>
     <main id="content" class="sections band" hidden>
+        <section>
+            <h2>Your notes</h2>
+            <form id="note-form" class="fields wide">
+                <label>What do you want to remember? <textarea name="note" rows="4" maxlength="5000" placeholder="For example, the race, your place, how you felt"></textarea></label>
+                <label>Link <input name="link" inputmode="url" maxlength="2000" placeholder="For example, the race results"></label>
+                <div class="row">
+                    <button class="main">Save notes</button>
+                    <a id="open-link" class="button" target="_blank" rel="noopener noreferrer" hidden></a>
+                    <span id="note-state" class="muted" role="status"></span>
+                </div>
+            </form>
+        </section>
+        <section>
+            <h2>Weather</h2>
+            <p id="weather-text">Loading…</p>
+            <button id="weather-on" type="button" hidden>Turn on weather</button>
+            <dl id="weather" class="grid" hidden></dl>
+            <p id="weather-source" class="muted small" hidden><span id="weather-place"></span> <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>
+        </section>
         <section id="gear-card">
             <h2>Did you use this gear?</h2>
             <p id="gear-hint" class="muted"></p>

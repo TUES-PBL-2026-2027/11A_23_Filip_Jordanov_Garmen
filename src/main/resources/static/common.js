@@ -38,6 +38,7 @@ const oneDecimal = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, ma
 const format = {
     text: value => value,
     count: value => whole.format(value),
+    degrees: value => String(Math.round(value) || 0).replace("-", "−"),
     meters: value => `${whole.format(value)} m`,
     km: value => `${(value < 1e6 ? oneDecimal : whole).format(value / 1000)} km`,
     speed: value => `${oneDecimal.format(value * 3.6)} km/h`,

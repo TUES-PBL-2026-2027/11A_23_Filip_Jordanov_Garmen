@@ -9,7 +9,7 @@ public record Dashboard(
         int days,
         int activitiesNotCounted,
         List<Group> groups,
-        List<Trophy> trophies,
+        List<TrophyCase> trophies,
         List<TypeTime> timePerType) {
 
     public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME }
@@ -24,8 +24,16 @@ public record Dashboard(
     public record PeriodDays(int startYear, String label, int days) {
     }
 
-    /** A best value, and the activity that has it. */
-    public record Trophy(String title, double value, Unit unit, String activityId, String activityName, LocalDate day) {
+    /** The trophies for one kind of activity. */
+    public record TrophyCase(String kind, List<Trophy> trophies) {
+    }
+
+    /** @param best up to three activities, the best one first */
+    public record Trophy(String title, Unit unit, List<Winner> best) {
+    }
+
+    public record Winner(double value, String activityId, String activityName, String type, Category category,
+            LocalDate day) {
     }
 
     public record TypeTime(String type, Category category, double seconds) {

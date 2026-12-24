@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import bg.tues.garmin.Activity.Details;
 import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.GearService.Question;
+import bg.tues.garmin.NoteRepository.Note;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -48,6 +49,12 @@ class DatabaseTest {
     @Autowired
     GearService gear;
 
+    @Autowired
+    NoteRepository notes;
+
+    @Autowired
+    WeatherRepository weather;
+
     private long user;
 
     @BeforeEach
@@ -59,7 +66,7 @@ class DatabaseTest {
     @Test
     void createsTablesOnStart() {
         assertThat(repository.findTables())
-                .containsExactly("activities", "activity_gear", "activity_splits", "daily_health", "data_connections",
+                .containsExactly("activities", "activity_gear", "activity_splits", "activity_weather", "daily_health", "data_connections",
                         "gear", "spring_session", "spring_session_attributes", "users");
     }
 
@@ -75,7 +82,7 @@ class DatabaseTest {
         var full = new Activity("2", "Ski", "resort_skiing", TUESDAY, local(TUESDAY), 1800.0, 5000.5, 40.0, 350.0,
                 150.0, 172.0,
                 new Details("Borovets", 2000.0, 1500.0, 900.0, 1300.0, 2300.0, 3.2, 23.5, 10.0, 114.5,
-                        List.of(1.0, 2.0, 3.0, 4.0, 5.0)),
+                        List.of(1.0, 2.0, 3.0, 4.0, 5.0), 42.27, 23.61),
                 List.of(new Split("SKI_LIFT_SPLIT", 11, 600.0, 2000.0, 880.0, 5.0, 5.5),
                         new Split("SKI_RUN_SPLIT", 11, 1200.0, 3000.5, 2.0, 895.0, 23.5)), null, null);
         activities.saveSync(user, List.of(activity("1", "Walk", MONDAY), full), TUESDAY);
@@ -142,6 +149,39 @@ class DatabaseTest {
         assertThat(gear.answer(stranger, "1", boots, true)).isFalse();
         assertThat(gear.delete(stranger, boots)).isFalse();
         assertThat(activities.findAll(user)).containsExactly(activity("1", "Walk", MONDAY));
+    }
+
+    @Test
+    void notesSurviveSyncAndBelongToOneUser() {
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        var note = new Note("My first race", "https://example.com/results");
+        long stranger = newUser("stranger@example.com");
+
+        assertThat(notes.find(user, "1")).contains(new Note(null, null));
+        assertThat(notes.save(user, "1", note)).isTrue();
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), TUESDAY);
+
+        assertThat(notes.find(user, "1")).contains(note);
+        assertThat(notes.find(stranger, "1")).isEmpty();
+        assertThat(notes.save(stranger, "1", note)).isFalse();
+    }
+
+    @Test
+    void savesWeatherForItsOwner() {
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        var snow = new Weather(73, -5.5, -1.0, -11.0, 20.0, null, 0.0, 2.1);
+        long stranger = newUser("stranger@example.com");
+        weather.save(stranger, "1", snow);
+        assertThat(weather.find(user, "1")).isEmpty();
+
+        weather.save(user, "1", snow);
+
+        assertThat(weather.find(user, "1")).contains(snow);
+        assertThat(weather.find(stranger, "1")).isEmpty();
+        assertThat(weather.isAllowed(user)).isFalse();
+        weather.allow(user, true);
+        assertThat(weather.isAllowed(user)).isTrue();
+        assertThat(weather.isAllowed(stranger)).isFalse();
     }
 
     @Test
