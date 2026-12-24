@@ -96,10 +96,7 @@ function legendItem(className, color, text) {
 
 function drawRoute(parts, category) {
     const names = lineNames[category];
-    // The mouse wheel zooms only after a click on the map, so that the page can scroll past it.
-    routeMap = L.map("map", { scrollWheelZoom: false });
-    routeMap.on("focus", () => routeMap.scrollWheelZoom.enable());
-    routeMap.on("blur", () => routeMap.scrollWheelZoom.disable());
+    routeMap = L.map("map"); // the mouse wheel zooms in and out
     L.control.scale({ imperial: false }).addTo(routeMap);
 
     // All dark edges come first, so that no edge covers another line.
