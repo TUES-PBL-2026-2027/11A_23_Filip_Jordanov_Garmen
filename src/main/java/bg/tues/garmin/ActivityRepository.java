@@ -2,6 +2,8 @@ package bg.tues.garmin;
 
 import bg.tues.garmin.Activity.Details;
 import bg.tues.garmin.Activity.Split;
+import bg.tues.garmin.Duplicates.Answer;
+import bg.tues.garmin.Duplicates.Match;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -56,23 +59,10 @@ public class ActivityRepository {
             ON CONFLICT (activity_id, split_type) DO NOTHING
             """;
 
-    /**
-     * Two recordings that share more than half of the longer one are the same activity.
-     * A watch and a phone never start and stop in the same second.
-     */
-    private static final String SAME_TIME = """
-             extract(epoch FROM least(started_at + greatest(duration_seconds, elapsed_seconds, 1) * interval '1 second',
-                    :started_at + :seconds * interval '1 second') - greatest(started_at, :started_at))
-                > 0.5 * greatest(duration_seconds, elapsed_seconds, 1, :seconds)
-            """;
-
     /** The activity from the file becomes the one from Garmin, so its notes, gear, and own name stay. */
     private static final String REPLACE_FILE = """
-            UPDATE activities SET connection_id = :connection_id, external_id = :external_id
-            WHERE id = (SELECT id FROM activities WHERE connection_id = :files AND
-            """ + SAME_TIME + """
-                ORDER BY started_at LIMIT 1)
-            AND NOT EXISTS (SELECT 1 FROM activities WHERE connection_id = :connection_id AND external_id = :external_id)
+            UPDATE activities SET connection_id = ?, external_id = ? WHERE external_id = ? AND connection_id =
+                (SELECT id FROM data_connections WHERE user_id = ? AND source = 'FILE')
             """;
 
     private final JdbcTemplate jdbc;
@@ -88,35 +78,50 @@ public class ActivityRepository {
     public void saveSync(long userId, List<Activity> activities, Instant syncedAt) {
         long connectionId = jdbc.queryForObject(
                 "SELECT id FROM data_connections WHERE user_id = ? AND source = 'GARMIN'", Long.class, userId);
-        jdbc.queryForList("SELECT id FROM data_connections WHERE user_id = ? AND source = 'FILE' FOR UPDATE",
-                Long.class, userId).forEach(files -> named.batchUpdate(REPLACE_FILE, activities.stream()
-                        .map(activity -> key(connectionId, activity).addValue("files", files)
-                                .addValues(time(activity)))
-                        .toArray(MapSqlParameterSource[]::new)));
+        replaceFiles(userId, connectionId, activities);
         save(connectionId, activities);
         jdbc.update("UPDATE data_connections SET last_synced_at = ? WHERE id = ?", utc(syncedAt), connectionId);
     }
 
-    /** Saves an activity from a file. If the user already has it, returns its id and changes nothing. */
+    private void replaceFiles(long userId, long connectionId, List<Activity> activities) {
+        Map<Source, List<Activity>> known = findAll(userId).stream().collect(Collectors.groupingBy(Activity::source));
+        List<Activity> files = new ArrayList<>(known.getOrDefault(Source.FILE, List.of()));
+        Set<String> synced = known.getOrDefault(Source.GARMIN, List.of()).stream().map(Activity::id)
+                .collect(Collectors.toSet());
+        for (Activity activity : activities) {
+            if (files.isEmpty()) {
+                return;
+            }
+            if (!synced.contains(activity.id())) {
+                Duplicates.find(activity, files).filter(match -> match.answer() == Answer.SAME).ifPresent(match -> {
+                    jdbc.update(REPLACE_FILE, connectionId, activity.id(), match.activity().id(), userId);
+                    files.remove(match.activity());
+                });
+            }
+        }
+    }
+
+    /**
+     * Saves an activity from a file. If the user has the same one, or maybe the same one, it returns that one and
+     * saves nothing.
+     *
+     * @param isDifferent the user already said that it is not the same
+     */
     @Transactional
-    public Optional<String> saveFromFile(long userId, Activity activity) {
+    public Optional<Match> saveFromFile(long userId, Activity activity, boolean isDifferent) {
         // This also locks the row, so two uploads at the same time cannot add the same activity.
         long connectionId = jdbc.queryForObject("""
                 INSERT INTO data_connections (user_id, source) VALUES (?, 'FILE')
                 ON CONFLICT (user_id, source) DO UPDATE SET source = EXCLUDED.source RETURNING id
                 """, Long.class, userId);
-        Optional<String> known = findSameTime(userId, activity);
-        if (known.isEmpty()) {
+        List<Activity> known = findAll(userId);
+        Optional<Match> match = known.stream().filter(other -> other.id().equals(activity.id())).findFirst()
+                .map(sameFile -> new Match(Answer.SAME, sameFile))
+                .or(() -> isDifferent ? Optional.empty() : Duplicates.find(activity, known));
+        if (match.isEmpty()) {
             save(connectionId, List.of(activity));
         }
-        return known;
-    }
-
-    /** Finds an activity of the user, from any source, that took place at the same time. */
-    public Optional<String> findSameTime(long userId, Activity activity) {
-        return named.queryForList("SELECT external_id FROM activities WHERE" + OF_USER + "AND" + SAME_TIME
-                + "ORDER BY started_at LIMIT 1", new MapSqlParameterSource("user", userId).addValues(time(activity)),
-                String.class).stream().findFirst();
+        return match;
     }
 
     /** Returns false when the user has no such activity from a file. */
@@ -150,7 +155,10 @@ public class ActivityRepository {
                 row -> {
                     splits.computeIfAbsent(row.getLong("activity_id"), id -> new ArrayList<>()).add(toSplit(row));
                 });
-        return named.query("SELECT * FROM activities WHERE" + OF_USER + "ORDER BY started_at DESC, id DESC", user,
+        return named.query("""
+                SELECT a.*, c.source FROM activities a JOIN data_connections c ON c.id = a.connection_id
+                WHERE c.user_id = :user ORDER BY a.started_at DESC, a.id DESC
+                """, user,
                 (row, number) -> toActivity(row, splits.getOrDefault(row.getLong("id"), List.of())));
     }
 
@@ -182,12 +190,6 @@ public class ActivityRepository {
 
     private static MapSqlParameterSource key(long connectionId, Activity activity) {
         return new MapSqlParameterSource("connection_id", connectionId).addValue("external_id", activity.id());
-    }
-
-    private static Map<String, Object> time(Activity activity) {
-        Double elapsed = activity.details().elapsedSeconds();
-        double seconds = Math.max(1, Math.max(activity.durationSeconds(), elapsed == null ? 0 : elapsed));
-        return Map.of("started_at", utc(activity.startedAt()), "seconds", seconds);
     }
 
     private static Map<String, Object> values(Activity activity) {
@@ -252,7 +254,8 @@ public class ActivityRepository {
                 toDetails(row),
                 splits,
                 row.getObject("counts_as_day", Boolean.class),
-                row.getString("own_name"));
+                row.getString("own_name"),
+                Source.valueOf(row.getString("source")));
     }
 
     private static Details toDetails(ResultSet row) throws SQLException {

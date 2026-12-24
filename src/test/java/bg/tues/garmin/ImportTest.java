@@ -64,20 +64,33 @@ class ImportTest {
         anna.read("/api/garmin/status").andExpect(jsonPath("$.state").value("NO_KEY"))
                 .andExpect(jsonPath("$.total").value(0));
         anna.upload("/api/import", TOUR).andExpect(jsonPath("$[0].status").value("ADDED"))
-                .andExpect(jsonPath("$[0].type").value("backcountry_skiing"))
-                .andExpect(jsonPath("$[0].day").value("2026-01-17"));
+                .andExpect(jsonPath("$[0].activity.type").value("backcountry_skiing"))
+                .andExpect(jsonPath("$[0].activity.startedLocal").value("2026-01-17T09:00:00"));
         String id = id();
 
         anna.upload("/api/import", TOUR).andExpect(jsonPath("$[0].status").value("KNOWN"))
-                .andExpect(jsonPath("$[0].id").value(id));
-        // The phone recorded the same tour, but started five minutes later.
-        anna.upload("/api/import", ExampleFiles.gpx("Hike", ExampleFiles.START.plusSeconds(300), new double[360]))
-                .andExpect(jsonPath("$[0].status").value("KNOWN"));
+                .andExpect(jsonPath("$[0].known.id").value(id));
         // A short walk during the day is not the same activity.
         anna.upload("/api/import", ExampleFiles.gpx("Walk", ExampleFiles.START.plusSeconds(300), new double[30]))
                 .andExpect(jsonPath("$[0].status").value("ADDED"));
 
         anna.read("/api/activities/" + id).andExpect(jsonPath("$.activity.distanceMeters").value(10000));
+    }
+
+    @Test
+    void asksWhenItIsNotSure() throws Exception {
+        anna.upload("/api/import", TOUR);
+        // The same time, but 4 km and not 10 km. Maybe the battery of the phone was empty.
+        byte[] phone = ExampleFiles.gpx("Hike", ExampleFiles.START.plusSeconds(300), new double[360]);
+        anna.upload("/api/import", phone).andExpect(jsonPath("$[0].status").value("MAYBE_KNOWN"))
+                .andExpect(jsonPath("$[0].activity.type").value("hiking"))
+                .andExpect(jsonPath("$[0].known.source").value("FILE"))
+                .andExpect(jsonPath("$[0].known.distanceMeters").value(10000));
+        assertThat(repository.count(userId())).isEqualTo(1);
+
+        anna.upload("/api/import?different=true", phone).andExpect(jsonPath("$[0].status").value("ADDED"));
+        anna.upload("/api/import?different=true", phone).andExpect(jsonPath("$[0].status").value("KNOWN"));
+        assertThat(repository.count(userId())).isEqualTo(2);
     }
 
     @Test
@@ -106,7 +119,7 @@ class ImportTest {
             }
         }
         anna.upload("/api/import", zip.toByteArray()).andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].status").value("ADDED")).andExpect(jsonPath("$[1].type").value("cycling"));
+                .andExpect(jsonPath("$[0].status").value("ADDED")).andExpect(jsonPath("$[1].activity.type").value("cycling"));
     }
 
     @Test
@@ -155,7 +168,7 @@ class ImportTest {
         assertThat(repository.findAll(userId())).extracting(Activity::id, Activity::displayName)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("78", "Ride"),
                         org.assertj.core.groups.Tuple.tuple("77", "My tour"));
-        anna.upload("/api/import", TOUR).andExpect(jsonPath("$[0].id").value("77"));
+        anna.upload("/api/import", TOUR).andExpect(jsonPath("$[0].known.id").value("77"));
         anna.remove("/api/import/77").andExpect(status().isNotFound());
     }
 

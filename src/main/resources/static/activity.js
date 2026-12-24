@@ -84,7 +84,8 @@ function showZones(zones) {
 
 const address = new URLSearchParams(location.search);
 const id = address.get("id") ?? "";
-const place = { sport: address.get("sport") ?? "ALL", period: address.get("period") ?? "all" };
+const place = { sport: address.get("sport") ?? "ALL", period: address.get("period") ?? "all",
+    ...(address.has("source") && { source: address.get("source") }) };
 const url = `/api/activities/${encodeURIComponent(id)}`;
 
 function showName({ summary, activity }) {
@@ -94,7 +95,7 @@ function showName({ summary, activity }) {
     byId("own-name").value = name;
     const start = new Date(summary.startedLocal).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" });
     byId("about").replaceChildren(element("span", `swatch ${summary.category}`),
-        [format.type(summary.type), start, activity.details.location, activity.ownName && `Garmin name: ${activity.name}`]
+        [format.type(summary.type), start, activity.details.location, summary.source === "GARMIN" ? "From Garmin" : "From a file", activity.ownName && activity.name && `Name from the source: ${activity.name}`]
             .filter(Boolean).join(" · "));
 }
 
@@ -240,7 +241,7 @@ async function showActivity() {
         showParts(activity.splits);
         showZones(activity.details.heartRateZoneSeconds);
         showNote(note);
-        byId("delete-card").hidden = !id.startsWith("file-"); // Garmin would bring back its own activities
+        byId("delete-card").hidden = summary.source !== "FILE"; // Garmin would bring back its own activities
         byId("content").hidden = false;
         showWeather();
     } catch (error) {

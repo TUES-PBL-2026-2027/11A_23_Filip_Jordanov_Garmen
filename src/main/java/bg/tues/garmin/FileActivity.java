@@ -53,7 +53,8 @@ public record FileActivity(String name, String type, Instant start, ZoneOffset o
                 or(totals.climb(), track.climbMeters()), totals.calories(),
                 or(totals.averageHeartRate(), track.averageHeartRate()),
                 or(totals.highestHeartRate(), track.highestHeartRate()),
-                details, splits.isEmpty() ? track.splits(Category.of(chosenType)) : splits, null, null);
+                details, splits.isEmpty() ? track.splits(Category.of(chosenType)) : splits, null, null,
+                Source.FILE);
     }
 
     private static Double or(Double value, Double other) {

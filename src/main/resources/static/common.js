@@ -53,6 +53,7 @@ const garminProblems = {
     UNAVAILABLE: "Garmin did not send usable data. Try again later."
 };
 const categoryNames = { ALPINE: "Alpine", BACKCOUNTRY: "Backcountry", CYCLING: "Cycling", OTHER: "Other" };
+const sourceNames = { GARMIN: "Garmin", FILE: "File" };
 const dayCount = days => `${days} ${days === 1 ? "day" : "days"}`;
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -80,9 +81,9 @@ const format = {
 /** Formats a value by the unit that Java sends. */
 const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time };
 
-/** The link remembers the tab and the season, for the previous, next, and back links. */
-const activityUrl = (id, { sport, period } = {}) =>
-    `activity.html?${new URLSearchParams({ id, sport: sport ?? "ALL", period: period || "all" })}`;
+/** The link remembers the tab, the season, and the source, for the previous, next, and back links. */
+const activityUrl = (id, { sport, period, source } = {}) =>
+    `activity.html?${new URLSearchParams({ id, sport: sport ?? "ALL", period: period || "all", ...(source && { source }) })}`;
 
 /** A list of numbers with their names, for dl elements. */
 function figure(label, value) {

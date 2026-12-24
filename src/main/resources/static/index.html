@@ -24,7 +24,8 @@
                     <button type="button" data-sport="ALL">All activities</button>
                     <a class="button" href="my.html" data-sport="MINE">My dashboard</a>
                 </nav>
-                <div id="period" class="push"></div>
+                <div id="source" class="push" hidden></div>
+                <div id="period"></div>
             </div>
             <div class="totals">
                 <div><span id="days" class="days"></span><span id="days-label" class="days-label"></span></div>
@@ -82,6 +83,7 @@
                             <th aria-sort="descending"><button type="button" data-sort="DATE">Date</button></th>
                             <th><button type="button" data-sort="NAME">Name</button></th>
                             <th><button type="button" data-sort="TYPE">Type</button></th>
+                            <th><button type="button" data-sort="SOURCE">Source</button></th>
                             <th class="number"><button type="button" data-sort="DISTANCE">Distance</button></th>
                             <th class="number"><button type="button" data-sort="TIME">Time</button></th>
                             <th class="number"><button type="button" data-sort="ASCENT">Climb</button></th>

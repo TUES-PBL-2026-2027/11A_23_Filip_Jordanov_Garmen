@@ -1,5 +1,6 @@
 package bg.tues.garmin;
 
+import bg.tues.garmin.ImportService.Answers;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.DateTimeException;
@@ -38,6 +39,7 @@ public class ImportController {
     @PostMapping(path = "/api/import", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     public ResponseEntity<List<ImportService.Result>> add(@AuthenticationPrincipal SignedInUser user, InputStream body,
             @RequestParam(required = false) String type, @RequestParam(required = false) String part,
+            @RequestParam(defaultValue = "false") boolean different,
             @RequestParam(defaultValue = "UTC") String zone) throws IOException {
         if (type != null && !ActivityTypes.CHOICES.contains(type)) {
             return ResponseEntity.badRequest().build();
@@ -46,7 +48,7 @@ public class ImportController {
         if (file.length > ImportService.LARGEST_FILE) {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
         }
-        return ResponseEntity.ok(service.add(user.id(), file, type, part, zone(zone)));
+        return ResponseEntity.ok(service.add(user.id(), file, new Answers(type, part, different), zone(zone)));
     }
 
     /** Only for activities from files. Garmin would bring back its own with the next sync. */

@@ -55,7 +55,7 @@ class DashboardServiceTest {
 
     @Test
     void countsOnlyRealSkiDaysAndEveryDayOnce() {
-        Dashboard dashboard = service.dashboard(USER, Sport.SKIING, 2026);
+        Dashboard dashboard = service.dashboard(USER, Sport.SKIING, 2026, null);
 
         assertThat(dashboard.days()).isEqualTo(1);
         assertThat(dashboard.activitiesNotCounted()).isEqualTo(1);
@@ -72,7 +72,7 @@ class DashboardServiceTest {
 
     @Test
     void addsAllKindsOfCyclingTogether() {
-        Dashboard dashboard = service.dashboard(USER, Sport.CYCLING, null);
+        Dashboard dashboard = service.dashboard(USER, Sport.CYCLING, null, null);
 
         assertThat(dashboard.days()).isEqualTo(2);
         assertThat(dashboard.activitiesNotCounted()).isEqualTo(1);
@@ -91,7 +91,7 @@ class DashboardServiceTest {
     void boatDoesNotWinAgainstSportOnLand() {
         save(road, run, resort, activity("boat", "Sea", "boating_v2", "2026-07-01T09:00", 77000.0, null));
 
-        List<TrophyCase> cases = service.dashboard(USER, Sport.ALL, null).trophies();
+        List<TrophyCase> cases = service.dashboard(USER, Sport.ALL, null, null).trophies();
 
         assertThat(cases).extracting(TrophyCase::kind).containsExactly("ALL", "ALPINE", "CYCLING", "FOOT", "WATER");
         assertThat(winners(cases.getFirst(), "Longest distance on land")).containsExactly("road", "resort", "run");
@@ -102,7 +102,7 @@ class DashboardServiceTest {
     void wrongSpeedOnFootDoesNotWin() {
         save(withSpeed(run, 39.7), withSpeed(road, 16.0));
 
-        assertThat(winners(service.dashboard(USER, Sport.ALL, null).trophies().getFirst(), "Top speed on skis or a bike"))
+        assertThat(winners(service.dashboard(USER, Sport.ALL, null, null).trophies().getFirst(), "Top speed on skis or a bike"))
                 .containsExactly("road");
     }
 
@@ -137,7 +137,7 @@ class DashboardServiceTest {
         save(withChoice(park, true), withChoice(oldTour, false), withChoice(shop, true));
 
         assertThat(ids(Sport.SKIING, null, Set.of(), "", true)).containsExactly("park");
-        assertThat(service.dashboard(USER, Sport.CYCLING, null).days()).isEqualTo(1);
+        assertThat(service.dashboard(USER, Sport.CYCLING, null, null).days()).isEqualTo(1);
     }
 
     @Test
@@ -146,7 +146,7 @@ class DashboardServiceTest {
         save(new Activity("low", "Tour", "backcountry_skiing", oldTour.startedAt(), oldTour.startedLocal(), 3600.0,
                 5200.0, 124.0, null, null, null, details, List.of(), null, null));
 
-        assertThat(service.dashboard(USER, Sport.SKIING, null).days()).isEqualTo(1);
+        assertThat(service.dashboard(USER, Sport.SKIING, null, null).days()).isEqualTo(1);
     }
 
     @Test
@@ -155,13 +155,13 @@ class DashboardServiceTest {
         assertThat(Sport.SKIING.periodOf(LocalDate.parse("2026-09-01"))).isEqualTo(new Period(2026, "2026/27"));
         assertThat(Sport.SKIING.periodOf(LocalDate.parse("2099-12-01")).label()).isEqualTo("2099/00");
         assertThat(Sport.CYCLING.periodOf(LocalDate.parse("2026-09-01"))).isEqualTo(new Period(2026, "2026"));
-        assertThat(service.dashboard(USER, Sport.SKIING, 2025).periods())
+        assertThat(service.dashboard(USER, Sport.SKIING, 2025, null).periods())
                 .containsExactly(new PeriodDays(2026, "2026/27", 1), new PeriodDays(2025, "2025/26", 1));
     }
 
     @Test
     void showsOneBarPerRealDayWithItsActivities() {
-        Timeline timeline = service.timeline(USER, Sport.SKIING, 2026, null);
+        Timeline timeline = service.timeline(USER, Sport.SKIING, 2026, null, null);
 
         assertThat(timeline.step()).isEqualTo(Step.DAY);
         assertThat(timeline.bars()).singleElement().satisfies(bar -> {
@@ -176,13 +176,13 @@ class DashboardServiceTest {
 
     @Test
     void monthsAndWeeksKeepBreaks() {
-        Timeline months = service.timeline(USER, Sport.CYCLING, null, Step.MONTH);
+        Timeline months = service.timeline(USER, Sport.CYCLING, null, Step.MONTH, null);
         assertThat(months.bars()).extracting(Bar::start).containsExactly(
                 LocalDate.parse("2026-08-01"), LocalDate.parse("2026-09-01"), LocalDate.parse("2026-10-01"));
         assertThat(months.bars()).extracting(Bar::days).containsExactly(1, 0, 1);
 
         save(run, resort);
-        assertThat(service.timeline(USER, Sport.ALL, null, Step.WEEK).bars()).extracting(Bar::start).containsExactly(
+        assertThat(service.timeline(USER, Sport.ALL, null, Step.WEEK, null).bars()).extracting(Bar::start).containsExactly(
                 LocalDate.parse("2026-11-30"), LocalDate.parse("2026-12-07"), LocalDate.parse("2026-12-14"));
     }
 
@@ -192,7 +192,7 @@ class DashboardServiceTest {
                 .mapToObj(day -> activity("d" + day, "Run", "running", "2026-12-" + day + "T07:00", 5000.0, null))
                 .toList());
 
-        assertThat(service.timeline(USER, Sport.ALL, null, null).step()).isEqualTo(Step.MONTH);
+        assertThat(service.timeline(USER, Sport.ALL, null, null, null).step()).isEqualTo(Step.MONTH);
     }
 
     @Test
@@ -201,7 +201,7 @@ class DashboardServiceTest {
                 .mapToObj(i -> activity("a" + i, "Test", "type_" + i, "2026-12-01T07:00", null, null))
                 .toList());
 
-        assertThat(service.dashboard(USER, Sport.ALL, null).timePerType())
+        assertThat(service.dashboard(USER, Sport.ALL, null, null).timePerType())
                 .hasSize(8)
                 .last().isEqualTo(new TypeTime("all_smaller_types", Category.OTHER, 3 * 3600.0));
     }
@@ -211,10 +211,10 @@ class DashboardServiceTest {
         save();
 
         for (Sport sport : Sport.values()) {
-            Dashboard dashboard = service.dashboard(USER, sport, null);
+            Dashboard dashboard = service.dashboard(USER, sport, null, null);
             assertThat(dashboard.days()).isZero();
             assertThat(dashboard.trophies()).isEmpty();
-            assertThat(service.timeline(USER, sport, null, null).bars()).isEmpty();
+            assertThat(service.timeline(USER, sport, null, null, null).bars()).isEmpty();
         }
     }
 
@@ -262,13 +262,35 @@ class DashboardServiceTest {
     }
 
     private List<String> sorted(boolean descending) {
-        return service.activities(USER, Sport.ALL, null, Set.of(), "", false, Sort.ASCENT, descending).stream()
+        return service.activities(USER, Sport.ALL, null, Set.of(), "", false, null, Sort.ASCENT, descending).stream()
                 .map(ActivityRow::id).toList();
     }
 
     private List<String> ids(Sport sport, Integer period, Set<Category> categories, String search, boolean countedOnly) {
-        return service.activities(USER, sport, period, categories, search, countedOnly, Sort.DATE, true).stream()
+        return service.activities(USER, sport, period, categories, search, countedOnly, null, Sort.DATE, true).stream()
                 .map(ActivityRow::id).toList();
+    }
+
+    @Test
+    void showsOnlyTheChosenSource() {
+        Activity watch = activity("watch", "Tour", "backcountry_skiing", "2026-12-01T09:00:00", 5000.0, 500.0);
+        Activity ride = activity("ride", "Ride", "cycling", "2026-12-02T09:00:00", 20000.0, 500.0);
+        Activity other = activity("file", "Tour", "backcountry_skiing", "2026-12-05T09:00:00", 6000.0, 600.0);
+        Activity file = new Activity(other.id(), other.name(), other.type(), other.startedAt(), other.startedLocal(),
+                other.durationSeconds(), other.distanceMeters(), other.elevationGainMeters(), null, null, null,
+                Details.EMPTY, List.of(), null, null, Source.FILE);
+        save(file, ride, watch);
+
+        Dashboard all = service.dashboard(USER, Sport.SKIING, null, null);
+        assertThat(all.sources()).containsExactly(
+                new Dashboard.SourceCount(Source.GARMIN, 1), new Dashboard.SourceCount(Source.FILE, 1));
+        assertThat(all.days()).isEqualTo(2);
+        Dashboard files = service.dashboard(USER, Sport.SKIING, null, Source.FILE);
+        assertThat(files.days()).isEqualTo(1);
+        assertThat(files.sources()).isEqualTo(all.sources());
+        assertThat(service.timeline(USER, Sport.SKIING, null, Step.DAY, Source.GARMIN).bars()).hasSize(1);
+        assertThat(service.activities(USER, Sport.ALL, null, Set.of(), "", false, Source.FILE, Sort.SOURCE, true))
+                .extracting(ActivityRow::id).containsExactly("file");
     }
 
     private static Activity activity(String id, String name, String type, String start, Double distance,

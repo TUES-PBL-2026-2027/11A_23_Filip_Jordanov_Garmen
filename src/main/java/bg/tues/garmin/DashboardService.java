@@ -4,16 +4,19 @@ import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
 import bg.tues.garmin.Dashboard.PeriodDays;
+import bg.tues.garmin.Dashboard.SourceCount;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -31,14 +34,18 @@ public class DashboardService {
         this.gear = gear;
     }
 
-    /** @param period the first year of a season, or a calendar year, or null for everything */
-    public Dashboard dashboard(long userId, Sport sport, Integer period) {
+    /**
+     * @param period the first year of a season, or a calendar year, or null for everything
+     * @param source only activities from here, or null for all
+     */
+    public Dashboard dashboard(long userId, Sport sport, Integer period, Source source) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
-        List<Activity> ofSport = all.stream().filter(sport::includes).toList();
+        List<Activity> ofSport = all.stream().filter(sport::includes).filter(from(source)).toList();
         List<Activity> chosen = inPeriod(ofSport, sport, period);
         List<Activity> counted = chosen.stream().filter(activity -> countedIds.contains(activity.id())).toList();
         return new Dashboard(
+                sources(all, sport),
                 periods(ofSport, sport, countedIds),
                 days(counted),
                 chosen.size() - counted.size(),
@@ -48,21 +55,21 @@ public class DashboardService {
     }
 
     /** @param step the time per bar, or null to let the app choose */
-    public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step) {
+    public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step, Source source) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
-        List<Activity> counted = all.stream()
+        List<Activity> counted = all.stream().filter(from(source))
                 .filter(activity -> sport.includes(activity) && countedIds.contains(activity.id()))
                 .toList();
         return Timeline.of(inPeriod(counted, sport, period), step);
     }
 
     public List<ActivityRow> activities(long userId, Sport sport, Integer period, Set<Category> categories, String search,
-            boolean countedOnly, ActivityRow.Sort sort, boolean descending) {
+            boolean countedOnly, Source source, ActivityRow.Sort sort, boolean descending) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         String text = search.strip().toLowerCase();
-        return inPeriod(all.stream().filter(sport::includes).toList(), sport, period).stream()
+        return inPeriod(all.stream().filter(sport::includes).filter(from(source)).toList(), sport, period).stream()
                 .filter(activity -> categories.isEmpty() || categories.contains(activity.category()))
                 .filter(activity -> !countedOnly || countedIds.contains(activity.id()))
                 .filter(activity -> matches(activity, text))
@@ -119,6 +126,18 @@ public class DashboardService {
         String place = Objects.toString(activity.details().location(), "");
         String all = activity.displayName() + " " + activity.type().replace('_', ' ') + " " + place;
         return all.toLowerCase().contains(text);
+    }
+
+    private static Predicate<Activity> from(Source source) {
+        return activity -> source == null || activity.source() == source;
+    }
+
+    private static List<SourceCount> sources(List<Activity> all, Sport sport) {
+        return Arrays.stream(Source.values())
+                .filter(source -> all.stream().anyMatch(from(source)))
+                .map(source -> new SourceCount(source,
+                        (int) all.stream().filter(from(source)).filter(sport::includes).count()))
+                .toList();
     }
 
     private static List<Activity> inPeriod(List<Activity> activities, Sport sport, Integer period) {

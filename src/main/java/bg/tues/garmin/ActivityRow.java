@@ -18,7 +18,8 @@ public record ActivityRow(
         Double descentMeters,
         Integer runs,
         Double averageHeartRate,
-        boolean counted) {
+        boolean counted,
+        Source source) {
 
     public static ActivityRow of(Activity activity, boolean counted) {
         return new ActivityRow(
@@ -33,7 +34,8 @@ public record ActivityRow(
                 activity.details().elevationLossMeters(),
                 activity.runs().map(Split::count).orElse(null),
                 activity.averageHeartRate(),
-                counted);
+                counted,
+                activity.source());
     }
 
     /** The columns that the table can be sorted by. */
@@ -41,6 +43,7 @@ public record ActivityRow(
         DATE(ActivityRow::startedLocal),
         NAME(row -> row.name() == null ? null : row.name().toLowerCase()),
         TYPE(ActivityRow::type),
+        SOURCE(ActivityRow::source),
         DISTANCE(ActivityRow::distanceMeters),
         TIME(ActivityRow::durationSeconds),
         ASCENT(ActivityRow::ascentMeters),

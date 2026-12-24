@@ -3,8 +3,13 @@ package bg.tues.garmin;
 import java.time.LocalDate;
 import java.util.List;
 
-/** All numbers of one tab. The page only draws them. */
+/**
+ * All numbers of one tab. The page only draws them.
+ *
+ * @param sources all sources of the user, also when the tab shows only one of them
+ */
 public record Dashboard(
+        List<SourceCount> sources,
         List<PeriodDays> periods,
         int days,
         int activitiesNotCounted,
@@ -13,6 +18,10 @@ public record Dashboard(
         List<TypeTime> timePerType) {
 
     public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME }
+
+    /** One choice in the source menu, with the activities of this tab. */
+    public record SourceCount(Source source, int activities) {
+    }
 
     public record Group(Category category, List<Figure> figures) {
     }

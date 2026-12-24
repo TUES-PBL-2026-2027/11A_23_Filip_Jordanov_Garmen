@@ -80,7 +80,11 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Kinora keeps the totals. It does not keep the file or the exact route.
 - A FIT file has totals from the watch. For a GPX file, Kinora calculates distance, climb, top speed, ski runs, and lift rides.
 - If the file does not say what kind of activity it is, Kinora asks the user.
-- Two activities that share more than half of their time are the same one, so Kinora adds it only once.
+- Kinora compares each file with the activities of the user. There are three answers:
+  - Same: they share more than half of their time, and the distances differ by 10% at most. Kinora does not add it.
+  - Maybe the same: they share the time but not the distance, or they have the same day, distance, time, and kind but another hour. Kinora shows both, and the user decides.
+  - Different: Kinora adds it.
+- The list and the page of each activity show the source. A menu at the top filters the whole tab by source.
 - If Garmin later sends the same activity, it replaces the one from the file. Notes, gear, and the own name stay.
 
 ## Activity sync

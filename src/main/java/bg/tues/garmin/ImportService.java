@@ -1,5 +1,6 @@
 package bg.tues.garmin;
 
+import bg.tues.garmin.Duplicates.Answer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,13 +8,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -27,6 +26,9 @@ public class ImportService {
     /** A small ZIP file can become huge, so all its files together have a limit too. */
     static final int LARGEST_CONTENT = 60 * 1024 * 1024;
 
+    /** The page asks for the kind when it sees this. */
+    static final String UNKNOWN_TYPE = "unknown";
+
     private static final Instant EARLIEST = Instant.parse("1980-01-01T00:00:00Z");
     private static final double LONGEST_SECONDS = Duration.ofDays(60).toSeconds();
 
@@ -36,26 +38,33 @@ public class ImportService {
         this.repository = repository;
     }
 
-    public enum Status { ADDED, KNOWN, NEEDS_TYPE, NO_ACTIVITY, UNREADABLE }
+    public enum Status { ADDED, KNOWN, MAYBE_KNOWN, NEEDS_TYPE, NO_ACTIVITY, UNREADABLE }
 
     /**
      * What happened to one activity, or to a file without one.
      *
-     * @param id the new activity, or the one that was there before
-     * @param part sent back with a type when the status is NEEDS_TYPE
+     * @param part the page sends it back with the user's answer to a question
+     * @param activity the one from the file
+     * @param known the one that the user already has, or maybe has
      */
-    public record Result(Status status, String id, String part, String name, String type, LocalDate day) {
+    public record Result(Status status, String part, ActivityRow activity, ActivityRow known) {
 
         static Result of(Status status) {
-            return new Result(status, null, null, null, null, null);
+            return new Result(status, null, null, null);
         }
     }
 
     /**
-     * @param type the user's own choice, or null to use the kind from the file
+     * The user's answers to the questions of the page.
+     *
+     * @param type the kind of activity, or null to use the kind from the file
      * @param part only this activity of the file, or null for all
+     * @param isDifferent true when the user said that a similar activity is not the same one
      */
-    public List<Result> add(long userId, byte[] file, String type, String part, ZoneId zone) {
+    public record Answers(String type, String part, boolean isDifferent) {
+    }
+
+    public List<Result> add(long userId, byte[] file, Answers answers, ZoneId zone) {
         List<Result> results = new ArrayList<>();
         try {
             open(file, new int[] {LARGEST_CONTENT}, content -> {
@@ -65,8 +74,8 @@ public class ImportService {
                 }
                 for (int i = 0; i < found.size(); i++) {
                     String id = id(content, i);
-                    if (part == null || part.equals(id)) {
-                        results.add(add(userId, id, found.get(i), type, zone));
+                    if (answers.part() == null || answers.part().equals(id)) {
+                        results.add(add(userId, id, found.get(i), answers, zone));
                     }
                 }
             });
@@ -76,18 +85,24 @@ public class ImportService {
         return results.isEmpty() ? List.of(Result.of(Status.NO_ACTIVITY)) : results;
     }
 
-    private Result add(long userId, String id, FileActivity found, String type, ZoneId zone) {
-        String chosen = type != null ? type : found.type();
-        Activity activity = found.toActivity(id, chosen == null ? "other" : chosen, zone);
+    private Result add(long userId, String id, FileActivity found, Answers answers, ZoneId zone) {
+        String type = answers.type() != null ? answers.type() : found.type();
+        Activity activity = found.toActivity(id, type == null ? UNKNOWN_TYPE : type, zone);
         if (activity.startedAt().isBefore(EARLIEST) || activity.startedAt().isAfter(Instant.now().plusSeconds(86_400))
                 || activity.durationSeconds() < 1 || activity.details().elapsedSeconds() > LONGEST_SECONDS) {
             return Result.of(Status.UNREADABLE);
         }
-        Optional<String> known = chosen == null ? repository.findSameTime(userId, activity)
-                : repository.saveFromFile(userId, activity);
-        Status status = known.isPresent() ? Status.KNOWN : chosen == null ? Status.NEEDS_TYPE : Status.ADDED;
-        return new Result(status, status == Status.NEEDS_TYPE ? null : known.orElse(id), id, activity.name(),
-                chosen, activity.day());
+        ActivityRow row = ActivityRow.of(activity, true);
+        if (type == null) {
+            // Without a kind, only a sure match helps. The others wait for the answer.
+            return Duplicates.find(activity, repository.findAll(userId)).filter(match -> match.answer() == Answer.SAME)
+                    .map(match -> new Result(Status.KNOWN, id, row, ActivityRow.of(match.activity(), true)))
+                    .orElse(new Result(Status.NEEDS_TYPE, id, row, null));
+        }
+        return repository.saveFromFile(userId, activity, answers.isDifferent())
+                .map(match -> new Result(match.answer() == Answer.SAME ? Status.KNOWN : Status.MAYBE_KNOWN, id, row,
+                        ActivityRow.of(match.activity(), true)))
+                .orElse(new Result(Status.ADDED, id, row, null));
     }
 
     private interface Reader {

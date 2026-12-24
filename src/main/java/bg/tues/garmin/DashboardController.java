@@ -23,14 +23,16 @@ public class DashboardController {
     }
 
     @GetMapping("/api/dashboard")
-    public Dashboard dashboard(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport, @RequestParam(required = false) Integer period) {
-        return service.dashboard(user.id(), sport, period);
+    public Dashboard dashboard(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
+            @RequestParam(required = false) Integer period, @RequestParam(required = false) Source source) {
+        return service.dashboard(user.id(), sport, period, source);
     }
 
     @GetMapping("/api/timeline")
     public Timeline timeline(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
-            @RequestParam(required = false) Integer period, @RequestParam(required = false) Timeline.Step step) {
-        return service.timeline(user.id(), sport, period, step);
+            @RequestParam(required = false) Integer period, @RequestParam(required = false) Timeline.Step step,
+            @RequestParam(required = false) Source source) {
+        return service.timeline(user.id(), sport, period, step, source);
     }
 
     @GetMapping("/api/activities")
@@ -41,9 +43,10 @@ public class DashboardController {
             @RequestParam(defaultValue = "") Set<Category> category,
             @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "false") boolean countedOnly,
+            @RequestParam(required = false) Source source,
             @RequestParam(defaultValue = "DATE") ActivityRow.Sort sort,
             @RequestParam(defaultValue = "true") boolean descending) {
-        return service.activities(user.id(), sport, period, category, search, countedOnly, sort, descending);
+        return service.activities(user.id(), sport, period, category, search, countedOnly, source, sort, descending);
     }
 
     @GetMapping("/api/activities/{id}")

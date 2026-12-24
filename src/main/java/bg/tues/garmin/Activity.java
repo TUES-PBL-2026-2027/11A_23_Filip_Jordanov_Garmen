@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * One Garmin activity. A value is null when Garmin does not send it.
+ * One activity. A value is null when its source does not have it.
  *
  * @param dayChoice the user's own choice whether this is a real day, or null if the app decides
  * @param ownName the name that the user gave it in Kinora, or null
@@ -27,7 +27,17 @@ public record Activity(
         Details details,
         List<Split> splits,
         Boolean dayChoice,
-        String ownName) {
+        String ownName,
+        Source source) {
+
+    /** An activity from Garmin. */
+    public Activity(String id, String name, String type, Instant startedAt, LocalDateTime startedLocal,
+            Double durationSeconds, Double distanceMeters, Double elevationGainMeters, Double calories,
+            Double averageHeartRate, Double maxHeartRate, Details details, List<Split> splits, Boolean dayChoice,
+            String ownName) {
+        this(id, name, type, startedAt, startedLocal, durationSeconds, distanceMeters, elevationGainMeters, calories,
+                averageHeartRate, maxHeartRate, details, splits, dayChoice, ownName, Source.GARMIN);
+    }
 
     /** The database needs these values for every activity. */
     public boolean isComplete() {

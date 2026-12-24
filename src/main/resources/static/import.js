@@ -2,14 +2,13 @@
 
 const LARGEST_FILE = 20 * 1024 * 1024;
 const statusTexts = {
-    KNOWN: "You already have this activity.",
     NO_ACTIVITY: "This file has no recorded activity. It can be a planned route.",
     UNREADABLE: "Kinora cannot read this file. Is it a GPX or FIT file?",
     TOO_LARGE: "This file is larger than 20 MB. If it is a ZIP file, unpack it and choose the files.",
     FAILED: "This did not work. Try again."
 };
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const counts = { ADDED: 0, KNOWN: 0, NEEDS_TYPE: 0, problems: 0 };
+const counts = { ADDED: 0, KNOWN: 0, questions: 0, problems: 0 };
 let types = [];
 let waiting = Promise.resolve();
 let rows = 0;
@@ -24,53 +23,92 @@ async function sendFile(file, answer = {}) {
     }
 }
 
-const group = status => status in counts ? status : "problems";
+const group = status => ["NEEDS_TYPE", "MAYBE_KNOWN"].includes(status) ? "questions" : status in counts ? status : "problems";
 
 function showSummary() {
     byId("summary").textContent = [
         counts.ADDED && `${counts.ADDED} added`, counts.KNOWN && `${counts.KNOWN} already there`,
-        counts.NEEDS_TYPE && `${counts.NEEDS_TYPE} waiting for your answer`, counts.problems && `${counts.problems} not added`
+        counts.questions && `${counts.questions} waiting for your answer`, counts.problems && `${counts.problems} not added`
     ].filter(Boolean).join(", ");
 }
 
-/** Asks what kind of activity it is. The answer sends the file again. */
-function question(item, file, part) {
+/** Sends the file again with the answer. */
+async function answer(item, file, answers) {
+    item.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    const [result] = await sendFile(file, answers);
+    counts.questions--;
+    showResult(item, file, result, answers);
+}
+
+function action(text, className, onClick) {
+    const button = element("button", className, text);
+    button.type = "button";
+    button.addEventListener("click", onClick);
+    return button;
+}
+
+function askType(item, file, part) {
     const box = element("div");
     const row = element("div", "row spaced");
-    const save = element("button", "main", "Add");
+    const save = action("Add", "main", () => answer(item, file, { type, part }));
     let type = "";
     box.id = `kind-${rows++}`;
-    save.type = "button";
     save.disabled = true;
     const menu = dropdown(box, "Kind", value => {
         type = value;
         save.disabled = !type;
     });
     menu.set([{ value: "", text: "Choose" }, ...types.map(value => ({ value, text: format.type(value) }))], "");
-    save.addEventListener("click", async () => {
-        save.disabled = true;
-        const [result] = await sendFile(file, { type, part });
-        counts.NEEDS_TYPE--;
-        showResult(item, file, result);
-    });
     row.append(element("span", "", "What kind of activity is this?"), box, save);
-    return row;
+    return [row];
 }
 
-function showResult(item, file, { status, id, part, name, type, day }) {
+const nameOf = ({ name, type }) => name ?? format.type(type);
+
+/** Shows both activities side by side, so the user can see the differences. */
+function comparison(activity, known) {
+    const table = element("table", "comparison");
+    const head = element("tr");
+    for (const text of ["", "This file", `In Kinora, from ${known.source === "FILE" ? "a file" : sourceNames[known.source]}`]) head.append(element("th", "", text));
+    table.append(element("thead"), element("tbody"));
+    table.tHead.append(head);
+    const start = ({ startedLocal }) => new Date(startedLocal).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+    const values = {
+        Name: nameOf, Kind: ({ type }) => format.type(type), Start: start,
+        Distance: ({ distanceMeters }) => show(distanceMeters, format.km), Time: ({ durationSeconds }) => format.time(durationSeconds)
+    };
+    fillTable(table, Object.entries(values).map(([label, value]) => [label, value(activity), value(known)]), 3);
+    return table;
+}
+
+function askSame(item, file, { part, activity, known }, answers) {
+    const row = element("div", "row spaced");
+    row.append(
+        action("Same activity, do not add", "main", () => {
+            counts.questions--;
+            showResult(item, file, { status: "KNOWN", activity, known });
+        }),
+        action("Different activity, add it", "", () => answer(item, file, { ...answers, part, different: true })));
+    return [element("p", "", "Is this the same activity? Some values are the same."), comparison(activity, known), row];
+}
+
+function showResult(item, file, result, answers = {}) {
+    const { status, part, activity, known } = result;
     counts[group(status)]++;
     const title = element("div", "row");
-    title.append(element("strong", "", name ?? (type ? format.type(type) : file.name)));
-    if (day) title.append(element("span", "muted", `${type && name ? `${format.type(type)}, ` : ""}${format.date(day)}`));
+    title.append(element("strong", "", activity?.name ?? (activity && status !== "NEEDS_TYPE" ? format.type(activity.type) : file.name)));
+    if (activity) title.append(element("span", "muted", `${activity.name && status !== "NEEDS_TYPE" ? `${format.type(activity.type)}, ` : ""}${format.date(activity.startedLocal)}`));
     if (status === "ADDED") title.append(element("span", "", "✓ Added"));
-    if (id) {
+    if (status === "ADDED" || status === "KNOWN") {
         const link = element("a", "button push", "Open");
-        link.href = activityUrl(id, { sport: "ALL", period: "" });
+        link.href = activityUrl((known ?? activity).id);
         title.append(link);
     }
     item.replaceChildren(title);
-    if (status === "NEEDS_TYPE") item.append(question(item, file, part));
-    if (statusTexts[status]) item.append(element("div", "muted", `${name || type ? `${file.name}: ` : ""}${statusTexts[status]}`));
+    if (status === "NEEDS_TYPE") item.append(...askType(item, file, part));
+    if (status === "MAYBE_KNOWN") item.append(...askSame(item, file, result, answers));
+    if (status === "KNOWN") item.append(element("div", "muted", `Not added. You already have it from ${known.source === "FILE" ? "a file" : sourceNames[known.source]}: ${nameOf(known)}, ${show(known.distanceMeters, format.km)}, ${format.time(known.durationSeconds)}.`));
+    if (statusTexts[status]) item.append(element("div", "muted", statusTexts[status]));
     showSummary();
 }
 

@@ -18,6 +18,7 @@ const address = new URLSearchParams(location.search);
 const filters = {
     sport: sports[address.get("sport")] ? address.get("sport") : "SKIING",
     period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : address.get("period") === "all" ? "" : null,
+    source: sourceNames[address.get("source")] ? address.get("source") : "",
     category: "", search: "", countedOnly: false, sort: "DATE", descending: true
 };
 const view = { measure: "distance", step: "", kind: "ALL" }; // an empty step lets Java choose
@@ -99,35 +100,40 @@ function showSport() {
         item.append(element("span", `swatch ${category}`), categoryNames[category]);
         return item;
     }));
-    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all" })}`);
+    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all", ...(filters.source && { source: filters.source }) })}`);
 }
 
-const isCurrent = (sport, period) => sport === filters.sport && period === filters.period;
+const isCurrent = (sport, period, source) => sport === filters.sport && period === filters.period && source === filters.source;
 
 async function loadDashboard() {
-    const { sport, period } = filters;
-    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period })}`);
-    if (!isCurrent(sport, period)) return; // another tab is already loading
+    const { sport, period, source } = filters;
+    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period, source })}`);
+    if (!isCurrent(sport, period, source)) return; // another tab is already loading
     dashboard = result;
+    byId("source").hidden = dashboard.sources.length < 2 && !source; // one source needs no filter
+    byId("period").classList.toggle("push", byId("source").hidden);
+    menus.source.set([{ value: "", text: "All sources" },
+        ...dashboard.sources.map(({ source, activities }) => ({ value: source, text: sourceNames[source], hint: `${activities} ${activities === 1 ? "activity" : "activities"}` }))], source);
     menus.period.set([{ value: "", text: sports[sport].all },
         ...dashboard.periods.map(({ startYear, label, days }) => ({ value: String(startYear), text: label, hint: dayCount(days) }))], period);
     showDashboard();
 }
 
 async function loadTimeline() {
-    const { sport, period } = filters;
+    const { sport, period, source } = filters;
     const { step } = view;
-    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, step })}`);
-    if (!isCurrent(sport, period) || step !== view.step) return;
+    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, source, step })}`);
+    if (!isCurrent(sport, period, source) || step !== view.step) return;
     timeline = result;
     showTimeline();
 }
 
-/** Without a choice, the page starts with the newest season or year. */
+/** Without a choice, or without activities in it, the page starts with the newest season or year. */
 async function chooseNewestPeriod() {
-    const { sport } = filters;
-    const { periods } = await getJson(`/api/dashboard?${new URLSearchParams({ sport })}`);
-    if (sport === filters.sport && filters.period === null) filters.period = String(periods[0]?.startYear ?? "");
+    const { sport, source, period } = filters;
+    const { periods } = await getJson(`/api/dashboard?${new URLSearchParams({ sport, source })}`);
+    if (period !== null && periods.some(({ startYear }) => String(startYear) === period)) return;
+    if (isCurrent(sport, period, source)) filters.period = String(periods[0]?.startYear ?? "");
 }
 
 function toCells(activity) {
@@ -142,6 +148,7 @@ function toCells(activity) {
         format.date(activity.startedLocal),
         name,
         type,
+        sourceNames[activity.source],
         show(activity.distanceMeters, format.km),
         show(activity.durationSeconds, format.time),
         show(activity.ascentMeters, format.meters),
@@ -157,7 +164,7 @@ async function loadActivities() {
     if (request !== lastRequest) return; // a newer filter is already loading
     const showRows = count => {
         const shown = rows.slice(0, count);
-        fillTable(table, shown.map(toCells), 3);
+        fillTable(table, shown.map(toCells), 4);
         shown.forEach((activity, index) => table.tBodies[0].rows[index].classList.toggle("skipped", !activity.counted));
         byId("show-all").hidden = rows.length <= count;
     };
@@ -169,7 +176,7 @@ async function loadActivities() {
 }
 
 async function loadAll() {
-    if (filters.period === null) await chooseNewestPeriod();
+    if (filters.period !== "") await chooseNewestPeriod(); // empty means all
     showSport();
     await Promise.all([loadDashboard(), loadTimeline(), loadActivities()]);
 }
@@ -187,6 +194,11 @@ async function attempt(action, failure) {
 const menus = {
     period: dropdown(byId("period"), "Period", value => {
         filters.period = value;
+        view.step = "";
+        refresh(loadAll);
+    }),
+    source: dropdown(byId("source"), "From", value => {
+        filters.source = value;
         view.step = "";
         refresh(loadAll);
     }),
