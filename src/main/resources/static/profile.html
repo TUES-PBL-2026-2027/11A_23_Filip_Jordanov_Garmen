@@ -29,7 +29,46 @@
             <h2>Sign in without a password</h2>
             <p class="muted">Use Face ID, your fingerprint, or the PIN of your device. Kinora never gets them. Your password still works.</p>
             <ul id="passkeys" class="items" hidden></ul>
-            <button id="add-passkey" class="main" type="button">Add this device</button>
+            <form id="passkey-form" class="fields wide">
+                <label class="again">Your password <input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="main">Add this device</button>
+            </form>
+        </section>
+
+        <section>
+            <h2>Protect your account</h2>
+            <ul class="items">
+                <li>
+                    <div class="row"><strong>Recovery code</strong> <span id="code-state" class="muted"></span>
+                        <button class="push" type="button" data-opens="code-form">Create a new code</button></div>
+                    <form id="code-form" class="fields wide" hidden>
+                        <p class="muted small">You need this code if you forget your password. An older code stops working.</p>
+                        <label class="again">Your password <input name="password" type="password" autocomplete="current-password" required></label>
+                        <button class="main">Create code</button>
+                    </form>
+                    <div id="code"></div>
+                </li>
+                <li>
+                    <div class="row"><strong>Password</strong>
+                        <button class="push" type="button" data-opens="password-form">Change password</button></div>
+                    <form id="password-form" class="fields wide" hidden>
+                        <p class="muted small">This signs you out on all other devices.</p>
+                        <label class="again">Your password <input name="password" type="password" autocomplete="current-password" required></label>
+                        <label>New password, at least 8 characters <input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+                        <button class="main">Save password</button>
+                    </form>
+                </li>
+                <li>
+                    <div class="row"><strong>Delete account</strong>
+                        <button class="push" type="button" data-opens="delete-form">Delete account</button></div>
+                    <form id="delete-form" class="fields wide" hidden>
+                        <p class="muted small">This deletes your account, activities, notes, gear, and cards from Kinora. You cannot undo it. Your data at Garmin stays.</p>
+                        <label class="again">Your password <input name="password" type="password" autocomplete="current-password" required></label>
+                        <button class="main">Delete everything</button>
+                    </form>
+                </li>
+            </ul>
+            <p><a href="privacy.html">What Kinora saves about you</a></p>
         </section>
 
         <section>

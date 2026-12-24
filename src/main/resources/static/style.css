@@ -225,6 +225,11 @@ th[aria-sort="descending"] button::after { content: " ↓"; }
 .fields.wide { max-width: 34rem; }
 .fields h2, .fields h3 { font-size: 1.125rem; margin: 0; }
 .fields p { margin: 0; }
+.hero .fields button.link { justify-self: start; min-height: 0; padding: 0.25rem 0; border: 0; color: inherit; font-weight: 400; text-decoration: underline; }
+.code { padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 0.625rem; font-size: 1.125rem; font-weight: 600; letter-spacing: 0.04em; user-select: all; }
+#code p { margin-top: 0.75rem; }
+.reading { max-width: 42rem; }
+.reading li { margin: 0.5rem 0; }
 label { font-weight: 600; }
 label input:not([type="checkbox"]), label textarea { display: block; width: 100%; margin-top: 0.25rem; font-weight: 400; }
 fieldset { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; border: 0; }

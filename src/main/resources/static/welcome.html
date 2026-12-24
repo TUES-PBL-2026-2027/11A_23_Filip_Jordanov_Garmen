@@ -25,6 +25,16 @@
                 <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
                 <label class="check"><input id="remember" type="checkbox" checked> Remember me on this device</label>
                 <button>Sign in with password</button>
+                <button id="forgot" class="link" type="button">I forgot my password</button>
+            </form>
+
+            <form id="recover" class="fields" hidden>
+                <h2>Set a new password</h2>
+                <label>Email <input name="email" type="email" autocomplete="username" required></label>
+                <label>Recovery code <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required></label>
+                <label>New password, at least 8 characters <input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+                <button class="main">Set password</button>
+                <p class="small">No code? If you added Face ID, a fingerprint, or a PIN, sign in with it. Then set a new password in your profile.</p>
             </form>
 
             <form id="key-step" class="fields" hidden>
@@ -44,8 +54,14 @@
                 <label>Password, at least 8 characters <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
                 <button class="main">Create account</button>
             </form>
+            <form id="code-step" class="fields" hidden>
+                <h2>Save your recovery code</h2>
+                <div id="code"></div>
+                <button class="main">I saved it</button>
+            </form>
             <p id="message" role="alert"></p>
         </div>
+        <p class="small"><a href="privacy.html">Privacy</a></p>
     </header>
     <script src="common.js"></script>
     <script src="scenery.js"></script>

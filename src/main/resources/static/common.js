@@ -46,6 +46,28 @@ const passkeyProblem = error => ({
     SecurityError: "Passkeys do not work on this address."
 })[error.name];
 
+const protectionProblems = {
+    WRONG_LENGTH: "Use a password with 8 to 72 characters.",
+    TOO_MANY: "Too many wrong attempts. Wait 15 minutes, then try again."
+};
+
+/** Shows a new recovery code. Kinora cannot show it again. */
+function showCode(box, code) {
+    const copy = element("button", "", "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(code);
+            copy.textContent = "Copied";
+        } catch {
+            copy.textContent = "Select the code and copy it";
+        }
+    });
+    const row = element("div", "row spaced");
+    row.append(element("code", "code", code), copy);
+    box.replaceChildren(row, element("p", "small", "If you forget your password, this code sets a new one. Save it in a safe place, not in Kinora. You see it only now, and it works once."));
+}
+
 const garminProblems = {
     NO_KEY: "Import your files, or add your Garmin API key in your profile.",
     KEY_REJECTED: "This Garmin key did not work. Check that you copied all of it, or create a new one.",

@@ -124,7 +124,48 @@ async function loadPasskeys() {
     byId("passkeys").replaceChildren(...list.map(toPasskey));
 }
 
-byId("add-passkey").addEventListener("click", () => attempt(async () => {
+/** After a check, or a sign-in with a passkey, Kinora does not ask for the password for some minutes. */
+async function loadProtection() {
+    const { hasRecoveryCode, needsPassword } = await getJson("/api/protection");
+    byId("code-state").textContent = hasRecoveryCode ? "You have one" : "You have none. Create one now.";
+    for (const label of document.querySelectorAll(".again")) {
+        label.hidden = !needsPassword;
+        label.querySelector("input").disabled = !needsPassword;
+    }
+}
+
+/** Sends a form that needs the password. The action runs only when the server accepted it. */
+function onProtectedSubmit(id, path, done, action) {
+    byId(id).addEventListener("submit", event => {
+        event.preventDefault();
+        const form = event.target;
+        const values = Object.fromEntries(new FormData(form));
+        const button = form.querySelector("button");
+        if (id === "delete-form" && !confirm("Delete your account and all its data? You cannot undo this.")) return;
+        button.disabled = true;
+        attempt(async () => {
+            const { result, recoveryCode } = await send(`/api/protection/${path}`, "POST", values);
+            if (path !== "delete-account" || result !== "DONE") await loadProtection();
+            if (result === "WRONG") return "The password is wrong.";
+            if (result !== "DONE") return protectionProblems[result];
+            form.reset();
+            return action(form, recoveryCode);
+        }, done).finally(() => {
+            button.disabled = false;
+            message.scrollIntoView({ block: "center" });
+        });
+    });
+}
+
+for (const button of document.querySelectorAll("[data-opens]")) {
+    button.addEventListener("click", () => {
+        const form = byId(button.dataset.opens);
+        form.hidden = !form.hidden;
+        if (!form.hidden) form.querySelector("input:enabled")?.focus();
+    });
+}
+
+onProtectedSubmit("passkey-form", "confirm", "Done. Next time, you can sign in without a password.", async () => {
     if (!canUsePasskeys()) return "This browser cannot do this. Update it, or use another one.";
     try {
         await addPasskey();
@@ -134,7 +175,16 @@ byId("add-passkey").addEventListener("click", () => attempt(async () => {
         throw error;
     }
     await loadPasskeys();
-}, "Done. Next time, you can sign in without a password."));
+});
+
+onProtectedSubmit("code-form", "recovery-code", "Save your new code now.", (form, code) => {
+    form.hidden = true;
+    showCode(byId("code"), code);
+});
+
+onProtectedSubmit("password-form", "password", "Password saved. Other devices are signed out.", form => { form.hidden = true; });
+
+onProtectedSubmit("delete-form", "delete-account", "", () => location.replace("welcome.html"));
 
 byId("cancel").addEventListener("click", () => editGear(null));
 
@@ -145,7 +195,7 @@ byId("signout").addEventListener("click", () => attempt(async () => {
 
 drawScenery("ALL");
 attempt(async () => {
-    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear(), loadPasskeys()]);
+    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear(), loadPasskeys(), loadProtection()]);
     showWeather(weather.allowed);
     byId("name-form").elements.firstName.value = profile.firstName ?? "";
     byId("email").textContent = profile.email;

@@ -4,16 +4,17 @@ const signUpProblems = {
     NAME_MISSING: "Enter your first name.",
     PASSWORD_WRONG_LENGTH: "Use a password with 8 to 72 characters."
 };
-const forms = ["signin", "key-step", "account-step"];
+const forms = ["signin", "recover", "key-step", "account-step", "code-step"];
 let usesGarmin = true;
+let afterCode = () => location.replace("./");
 
 function showForm(name) {
     for (const form of forms) byId(form).hidden = form !== name;
     for (const button of byId("ways").children) {
-        button.setAttribute("aria-pressed", (button.dataset.form === "signin") === (name === "signin"));
+        button.setAttribute("aria-pressed", (button.dataset.form === "signin") === ["signin", "recover"].includes(name));
     }
     byId("message").textContent = "";
-    byId(name).querySelector("input").focus();
+    byId(name).querySelector("input")?.focus();
 }
 
 /** Sends a form once. The action gets the values and returns a problem text, or nothing. */
@@ -57,9 +58,38 @@ byId("signin").addEventListener("submit", event => {
             location.replace("./");
         } catch (error) {
             if (error.status === 401) return "The email or the password is wrong.";
+            if (error.status === 429) return protectionProblems.TOO_MANY;
             throw error;
         }
     });
+});
+
+/** The user is signed in now, so the tabs for signing in are not useful. */
+function showCodeStep(code) {
+    showCode(byId("code"), code);
+    showForm("code-step");
+    byId("ways").hidden = true;
+}
+
+byId("forgot").addEventListener("click", () => {
+    const { value } = byId("signin").elements.email;
+    showForm("recover");
+    byId("recover").elements.email.value = value;
+});
+
+byId("recover").addEventListener("submit", event => {
+    event.preventDefault();
+    submit(event.target, async values => {
+        const { result, recoveryCode } = await send("/api/signin/recover", "POST", values);
+        if (result === "WRONG") return "The email or the code is wrong.";
+        if (result !== "DONE") return protectionProblems[result];
+        showCodeStep(recoveryCode);
+    });
+});
+
+byId("code-step").addEventListener("submit", event => {
+    event.preventDefault();
+    submit(event.target, () => afterCode());
 });
 
 byId("passkey").addEventListener("click", () => submit(byId("signin"), async () => {
@@ -90,15 +120,16 @@ byId("without-garmin").addEventListener("click", () => submit(byId("key-step"), 
 byId("account-step").addEventListener("submit", event => {
     event.preventDefault();
     submit(event.target, async values => {
-        const { problem } = await send("/api/signup/account", "POST", values);
+        const { problem, recoveryCode } = await send("/api/signup/account", "POST", values);
         if (problem) return signUpProblems[problem];
-        if (!usesGarmin) {
-            location.replace("import.html");
-            return;
-        }
-        byId("message").textContent = "Getting your activities from Garmin…";
-        await send("/api/garmin/sync", "POST", {}).catch(console.error); // the dashboard can sync again
-        location.replace("./");
+        // Garmin needs some seconds, so the sync starts while the user saves the code.
+        const sync = usesGarmin ? send("/api/garmin/sync", "POST", {}).catch(console.error) : null; // the dashboard can sync again
+        afterCode = async () => {
+            if (usesGarmin) byId("message").textContent = "Getting your activities from Garmin…";
+            await sync;
+            location.replace(usesGarmin ? "./" : "import.html");
+        };
+        showCodeStep(recoveryCode);
     });
 });
 

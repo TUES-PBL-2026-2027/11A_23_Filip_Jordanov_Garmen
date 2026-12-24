@@ -54,6 +54,15 @@ A web app that shows a user's Garmin data in personal dashboards.
 - With "Remember me", a sign-in lasts until the user does not open Kinora for 30 days.
 - Without it, the sign-in ends when the browser closes, or after 2 hours without use. This is for shared computers.
 
+## Protected accounts
+- After 5 wrong passwords for one email, Kinora refuses more tries for 15 minutes. The count is in the database, so all copies of the backend share it.
+- Somebody else can block the password sign-in of a user this way. The user can still sign in with a passkey.
+- At sign-up, the user gets a recovery code. It sets a new password without an email server. It works once, and then the user gets a new one.
+- The code has 16 random characters. Kinora saves only its SHA-256 hash. A password needs the slow BCrypt, because people choose weak ones.
+- A new password signs the user out on all other devices.
+- A new password, a new code, a new passkey, and deleting the account need the password again. A sign-in with a passkey replaces it for 10 minutes.
+- Deleting an account deletes all its data. The foreign keys in the database do this.
+
 ## Own names and gear
 - The user can rename an activity. The name exists only in Kinora, and a sync keeps it.
 - The user adds gear and chooses the kinds of activities for it. Kinora asks about it on each of these activities.
