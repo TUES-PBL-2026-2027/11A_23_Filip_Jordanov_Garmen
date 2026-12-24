@@ -18,7 +18,7 @@ public class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/signup/**", "/api/signin").permitAll()
+                        .requestMatchers("/api/signup/**", "/api/signin/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 // The page sends a secret token with every change, so another website cannot do it.

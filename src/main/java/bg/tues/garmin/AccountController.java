@@ -8,14 +8,9 @@ import bg.tues.garmin.AccountService.SignUp;
 import bg.tues.garmin.GarminService.State;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -30,11 +25,12 @@ public class AccountController {
 
     private final AccountService service;
     private final AccountRepository accounts;
-    private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
+    private final SignInSession signIns;
 
-    public AccountController(AccountService service, AccountRepository accounts) {
+    public AccountController(AccountService service, AccountRepository accounts, SignInSession signIns) {
         this.service = service;
         this.accounts = accounts;
+        this.signIns = signIns;
     }
 
     public record Options(boolean savedKey) {
@@ -87,7 +83,7 @@ public class AccountController {
         SignUp result = service.finishSignUp(newUser, body.email(), body.firstName(), body.password());
         if (result.userId() != null) {
             request.getSession().removeAttribute(NEW_USER);
-            startSession(result.userId(), request, response);
+            signIns.start(result.userId(), request, response);
         }
         return ResponseEntity.ok(new Result(result.problem()));
     }
@@ -97,7 +93,7 @@ public class AccountController {
             HttpServletResponse response) {
         return service.signIn(body.email(), body.password())
                 .map(account -> {
-                    startSession(account.id(), request, response);
+                    signIns.start(account.id(), request, response);
                     return ResponseEntity.noContent().<Void>build();
                 })
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
@@ -114,16 +110,5 @@ public class AccountController {
         return service.rename(user.id(), body.firstName())
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.badRequest().build();
-    }
-
-    /** A new session id, so an old one from before the sign-in is worthless. */
-    private void startSession(long userId, HttpServletRequest request, HttpServletResponse response) {
-        request.getSession();
-        request.changeSessionId();
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                new SignedInUser(userId), null, List.of()));
-        SecurityContextHolder.setContext(context);
-        contexts.saveContext(context, request, response);
     }
 }

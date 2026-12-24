@@ -5,7 +5,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -14,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import bg.tues.garmin.Activity.Details;
 import bg.tues.garmin.GarminClient.Page;
-import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -29,8 +27,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -85,42 +81,42 @@ class AccountTest {
 
     @Test
     void signsUpWithNameFromGarmin() throws Exception {
-        var session = new Browser();
-        send(session, "/api/signup/key", "{\"key\": \"my-key\"}").andExpect(jsonPath("$.firstName").value("Test"));
-        send(session, "/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").isEmpty());
+        var session = new Browser(web);
+        session.send("/api/signup/key", "{\"key\": \"my-key\"}").andExpect(jsonPath("$.firstName").value("Test"));
+        session.send("/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").isEmpty());
 
-        read(session, "/api/profile").andExpect(jsonPath("$.email").value("Test@example.com"));
-        send(session, "/api/garmin/sync", "{}").andExpect(jsonPath("$.total").value(1));
+        session.read("/api/profile").andExpect(jsonPath("$.email").value("Test@example.com"));
+        session.send("/api/garmin/sync", "{}").andExpect(jsonPath("$.total").value(1));
         assertThat(jdbc.queryForObject("SELECT password_hash FROM users", String.class)).doesNotContain("long enough");
 
-        send(session, "/api/signout", "{}").andExpect(status().isNoContent());
-        read(new Browser(), "/api/profile").andExpect(status().isUnauthorized());
+        session.send("/api/signout", "{}").andExpect(status().isNoContent());
+        new Browser(web).read("/api/profile").andExpect(status().isUnauthorized());
     }
 
     @Test
     void signsInOnlyWithTheRightPassword() throws Exception {
         signUp("{\"key\": \"my-key\"}");
 
-        send(new Browser(), "/api/signin", "{\"email\": \"test@example.com\", \"password\": \"wrong password\"}")
+        new Browser(web).send("/api/signin", "{\"email\": \"test@example.com\", \"password\": \"wrong password\"}")
                 .andExpect(status().isUnauthorized());
-        send(new Browser(), "/api/signin", "{\"email\": \"other@example.com\", \"password\": \"long enough\"}")
+        new Browser(web).send("/api/signin", "{\"email\": \"other@example.com\", \"password\": \"long enough\"}")
                 .andExpect(status().isUnauthorized());
-        var session = new Browser();
-        send(session, "/api/signin", "{\"email\": \"test@example.com\", \"password\": \"long enough\"}")
+        var session = new Browser(web);
+        session.send("/api/signin", "{\"email\": \"test@example.com\", \"password\": \"long enough\"}")
                 .andExpect(status().isNoContent());
-        read(session, "/api/profile").andExpect(status().isOk());
+        session.read("/api/profile").andExpect(status().isOk());
     }
 
     @Test
     void signInGetsNewSessionId() throws Exception {
         signUp("{\"key\": \"my-key\"}");
-        var browser = new Browser();
-        send(browser, "/api/signup/key", "{\"key\": \"my-key\"}");
-        String before = browser.session.getValue();
+        var browser = new Browser(web);
+        browser.send("/api/signup/key", "{\"key\": \"my-key\"}");
+        String before = browser.sessionId();
 
-        send(browser, "/api/signin", "{\"email\": \"test@example.com\", \"password\": \"long enough\"}");
+        browser.send("/api/signin", "{\"email\": \"test@example.com\", \"password\": \"long enough\"}");
 
-        assertThat(browser.session.getValue()).isNotEqualTo(before);
+        assertThat(browser.sessionId()).isNotEqualTo(before);
     }
 
     @Test
@@ -132,13 +128,13 @@ class AccountTest {
     @Test
     void refusesWrongValuesAndKnownEmail() throws Exception {
         signUp("{\"key\": \"my-key\"}");
-        var session = new Browser();
-        send(session, "/api/signup/account", ACCOUNT).andExpect(status().isConflict());
-        send(session, "/api/signup/key", "{\"key\": \"my-key\"}");
+        var session = new Browser(web);
+        session.send("/api/signup/account", ACCOUNT).andExpect(status().isConflict());
+        session.send("/api/signup/key", "{\"key\": \"my-key\"}");
 
-        send(session, "/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").value("EMAIL_TAKEN"));
-        send(session, "/api/signup/account", ACCOUNT.replace("@", "")).andExpect(jsonPath("$.problem").value("EMAIL_WRONG"));
-        send(session, "/api/signup/account", ACCOUNT.replace("long enough", "short"))
+        session.send("/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").value("EMAIL_TAKEN"));
+        session.send("/api/signup/account", ACCOUNT.replace("@", "")).andExpect(jsonPath("$.problem").value("EMAIL_WRONG"));
+        session.send("/api/signup/account", ACCOUNT.replace("long enough", "short"))
                 .andExpect(jsonPath("$.problem").value("PASSWORD_WRONG_LENGTH"));
     }
 
@@ -149,7 +145,7 @@ class AccountTest {
 
         var session = signUp("{\"useSavedKey\": true}");
 
-        read(session, "/api/garmin/status").andExpect(jsonPath("$.total").value(1));
+        session.read("/api/garmin/status").andExpect(jsonPath("$.total").value(1));
         web.perform(get("/api/signup/options")).andExpect(jsonPath("$.savedKey").value(false));
     }
 
@@ -159,8 +155,8 @@ class AccountTest {
 
         var session = signUp("{\"key\": \"my-key\"}");
 
-        read(session, "/api/garmin/status").andExpect(jsonPath("$.total").value(0));
-        read(session, "/api/activities?sport=ALL").andExpect(content().json("[]"));
+        session.read("/api/garmin/status").andExpect(jsonPath("$.total").value(0));
+        session.read("/api/activities?sport=ALL").andExpect(content().json("[]"));
     }
 
     private void saveLocalActivity(String id) {
@@ -173,32 +169,9 @@ class AccountTest {
     }
 
     private Browser signUp(String key) throws Exception {
-        var session = new Browser();
-        send(session, "/api/signup/key", key).andExpect(jsonPath("$.state").value("READY"));
-        send(session, "/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").isEmpty());
+        var session = new Browser(web);
+        session.send("/api/signup/key", key).andExpect(jsonPath("$.state").value("READY"));
+        session.send("/api/signup/account", ACCOUNT).andExpect(jsonPath("$.problem").isEmpty());
         return session;
-    }
-
-    private ResultActions send(Browser browser, String path, String json) throws Exception {
-        return perform(browser, post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json));
-    }
-
-    private ResultActions read(Browser browser, String path) throws Exception {
-        return perform(browser, get(path));
-    }
-
-    /** Sends the session cookie and keeps the new one, like a real browser. */
-    private ResultActions perform(Browser browser, MockHttpServletRequestBuilder request) throws Exception {
-        if (browser.session != null) {
-            request.cookie(browser.session);
-        }
-        ResultActions result = web.perform(request);
-        Cookie changed = result.andReturn().getResponse().getCookie("SESSION");
-        browser.session = changed != null ? changed : browser.session;
-        return result;
-    }
-
-    private static class Browser {
-        private Cookie session;
     }
 }
