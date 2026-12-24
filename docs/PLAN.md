@@ -31,6 +31,11 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Add Strava as a second data source.
 - Add more features.
 
+## Activity sync
+- The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
+- The first sync reads one year. Later syncs read at least the last 30 days.
+- Until sign-in exists, all activities belong to one local user, and the API key is in `.env`.
+
 ## Garmin access
 - We use the official Garmin Personal API. Each user has one API key.
 - The app exchanges the key for an access token. The token lasts up to 24 hours. There is no refresh token, so the app requests a new one with the key.
