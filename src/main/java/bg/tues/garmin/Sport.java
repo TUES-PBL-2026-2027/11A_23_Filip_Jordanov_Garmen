@@ -18,7 +18,11 @@ public enum Sport {
     }
 
     public boolean includes(Activity activity) {
-        return categories.contains(activity.category());
+        return includes(activity.category());
+    }
+
+    boolean includes(Category category) {
+        return categories.contains(category);
     }
 
     /** A ski season runs from 1 September to 31 August. The other tabs use calendar years. */

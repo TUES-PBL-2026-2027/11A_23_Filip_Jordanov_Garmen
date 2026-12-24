@@ -104,8 +104,8 @@ const format = {
 const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time, HEART_RATE: format.heartRate };
 
 /** The link remembers the tab, the season, and the source, for the previous, next, and back links. */
-const activityUrl = (id, { sport, period, source } = {}) =>
-    `activity.html?${new URLSearchParams({ id, sport: sport ?? "ALL", period: period || "all", ...(source && { source }) })}`;
+const activityUrl = (id, { sport, period, source, tab } = {}) =>
+    `activity.html?${new URLSearchParams({ id, sport: sport ?? "ALL", period: period || "all", ...(source && { source }), ...(tab && { tab }) })}`;
 
 /** A list of numbers with their names, for dl elements. */
 function figure(label, value) {

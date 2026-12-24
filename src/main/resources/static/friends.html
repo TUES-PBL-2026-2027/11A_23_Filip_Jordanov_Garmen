@@ -3,28 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Race – Kinora</title>
+    <title>Friends – Kinora</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body data-sport="RACE">
+<body data-sport="FRIENDS">
     <header class="hero one band">
         <div class="row">
-            <h1>Race</h1>
+            <h1>Friends</h1>
             <a class="button push" href="profile.html">Profile and gear</a>
         </div>
-        <nav class="tabs" aria-label="Sport">
-            <a class="button" href="./?sport=SKIING" data-sport="SKIING">Skiing</a>
-            <a class="button" href="./?sport=CYCLING" data-sport="CYCLING">Cycling</a>
-            <a class="button" href="./?sport=ALL" data-sport="ALL">All activities</a>
-            <a class="button" href="my.html" data-sport="MINE">My dashboard</a>
-            <a class="button" href="race.html" data-sport="RACE" aria-current="page">Race</a>
-        </nav>
+        <nav id="sports" class="tabs" aria-label="Sport"></nav>
     </header>
     <main class="band">
         <p id="message" role="status"></p>
 
         <section id="outside" hidden>
-            <h2>Race your friends</h2>
+            <h2>Train with friends</h2>
             <p>Your group sees your nickname, weekly training time and climb, medals, and best weeks. Nothing else. You can leave at any time. <a href="privacy.html">Privacy</a></p>
             <div id="join-box">
                 <form id="join">
@@ -63,13 +57,14 @@
                 </div>
             </details>
 
-            <h2>Profiles</h2>
+            <h2>People</h2>
             <ul id="people" class="people"></ul>
         </section>
     </main>
 
     <script src="common.js"></script>
     <script src="scenery.js"></script>
-    <script src="race.js"></script>
+    <script src="nav.js"></script>
+    <script src="friends.js"></script>
 </body>
 </html>

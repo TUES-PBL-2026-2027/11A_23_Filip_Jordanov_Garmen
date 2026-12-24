@@ -18,7 +18,7 @@ public class CardRepository {
     }
 
     public List<SavedCard> findAll(long userId) {
-        return jdbc.sql("SELECT id, kind, activities, measure, period, size, look FROM cards WHERE user_id = ? ORDER BY position, id")
+        return jdbc.sql("SELECT id, kind, activities, measure, period, size, look, tab_id FROM cards WHERE user_id = ? ORDER BY position, id")
                 .param(userId)
                 .query((row, number) -> new SavedCard(row.getLong("id"), new Card(
                         Card.Kind.valueOf(row.getString("kind")),
@@ -26,27 +26,27 @@ public class CardRepository {
                         Card.Measure.valueOf(row.getString("measure")),
                         Card.Period.valueOf(row.getString("period")),
                         Card.Size.valueOf(row.getString("size")),
-                        Card.Look.valueOf(row.getString("look")))))
+                        Card.Look.valueOf(row.getString("look")), row.getObject("tab_id", Long.class))))
                 .list();
     }
 
     /** The new card is the last one. */
     public void create(long userId, Card card) {
         jdbc.sql("""
-                INSERT INTO cards (user_id, position, kind, activities, measure, period, size, look)
-                SELECT :user, coalesce(max(position), 0) + 1, :kind, :activities, :measure, :period, :size, :look
+                INSERT INTO cards (user_id, position, kind, activities, measure, period, size, look, tab_id)
+                SELECT :user, coalesce(max(position), 0) + 1, :kind, :activities, :measure, :period, :size, :look, :tab
                 FROM cards WHERE user_id = :user
                 """).param("user", userId).param("kind", card.kind().name())
                 .param("activities", card.activities().name()).param("measure", card.measure().name())
                 .param("period", card.period().name()).param("size", card.size().name())
-                .param("look", card.look().name()).update();
+                .param("look", card.look().name()).param("tab", card.tab(), java.sql.Types.BIGINT).update();
     }
 
     public boolean change(long userId, long id, Card card) {
-        return jdbc.sql("UPDATE cards SET kind = ?, activities = ?, measure = ?, period = ?, size = ?, look = ? "
+        return jdbc.sql("UPDATE cards SET kind = ?, activities = ?, measure = ?, period = ?, size = ?, look = ?, tab_id = ? "
                 + "WHERE id = ? AND user_id = ?")
                 .params(card.kind().name(), card.activities().name(), card.measure().name(), card.period().name(),
-                        card.size().name(), card.look().name(), id, userId).update() > 0;
+                        card.size().name(), card.look().name(), card.tab(), id, userId).update() > 0;
     }
 
     public boolean delete(long userId, long id) {

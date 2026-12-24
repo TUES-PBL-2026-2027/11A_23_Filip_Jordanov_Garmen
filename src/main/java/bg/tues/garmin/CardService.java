@@ -46,13 +46,16 @@ public class CardService {
                     card(Kind.TOP, Group.SKIING, Measure.TOP_SPEED, Period.ALL, Size.SMALL)));
 
     private static Card card(Kind kind, Group activities, Measure measure, Period period, Size size) {
-        return new Card(kind, activities, measure, period, size, null);
+        return new Card(kind, activities, measure, period, size, null, null);
     }
 
     private final CardRepository cards;
     private final ActivityRepository activities;
 
-    public CardService(CardRepository cards, ActivityRepository activities) {
+    private final TabRepository tabs;
+
+    public CardService(CardRepository cards, ActivityRepository activities, TabRepository tabs) {
+        this.tabs = tabs;
         this.cards = cards;
         this.activities = activities;
     }
@@ -67,7 +70,20 @@ public class CardService {
         List<Activity> all = activities.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         List<Activity> counted = all.stream().filter(activity -> countedIds.contains(activity.id())).toList();
-        return saved.stream().map(card -> CardView.of(card.id(), card.card(), counted, today)).toList();
+        List<Tab> own = tabs.findAll(userId);
+        return saved.stream().map(card -> CardView.of(card.id(), card.card(), ofTab(counted, own, card.card().tab()),
+                today)).toList();
+    }
+
+    private static List<Activity> ofTab(List<Activity> activities, List<Tab> tabs, Long id) {
+        return id == null ? activities : tabs.stream().filter(tab -> id.equals(tab.id())).findFirst()
+                .map(tab -> activities.stream().filter(tab::includes).toList())
+                .orElse(List.of());
+    }
+
+    /** A card cannot use somebody else's category. */
+    private boolean isValid(long userId, Card card) {
+        return card.isValid() && (card.tab() == null || tabs.find(userId, card.tab()).isPresent());
     }
 
     /** What can be measured for each kind of card and each group of activities. The page shows only these choices. */
@@ -85,7 +101,7 @@ public class CardService {
     }
 
     public Result create(long userId, Card card) {
-        if (!card.isValid()) {
+        if (!isValid(userId, card)) {
             return Result.WRONG;
         }
         if (cards.findAll(userId).size() >= MOST_CARDS) {
@@ -96,7 +112,7 @@ public class CardService {
     }
 
     public Result change(long userId, long id, Card card) {
-        if (!card.isValid()) {
+        if (!isValid(userId, card)) {
             return Result.WRONG;
         }
         return cards.change(userId, id, card) ? Result.SAVED : Result.NOT_FOUND;

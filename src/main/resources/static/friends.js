@@ -1,4 +1,4 @@
-// The race page. Java ranks the group, the page only shows it.
+// The friends page. Java ranks the group, the page only shows it.
 
 const message = byId("message");
 const problems = {
@@ -10,34 +10,25 @@ const problems = {
     TOO_MANY: "Too many wrong codes. Wait 15 minutes, then try again."
 };
 
-/** First, second, and third stand on the podium. The others are in a list below it. */
+/** One row per person, the best one first, with a bar that shows how far the others are. */
 function showRanking(box, places, show) {
-    const winners = places.filter(({ place }) => place > 0).slice(0, 3);
-    const others = places.slice(winners.length);
-    const podium = element("ol", "podium");
-    podium.append(...winners.map(({ place, nickname, me, value }, index) => {
-        const step = element("li", `${["first", "second", "third"][index]}${me ? " me" : ""}`);
-        step.append(element("span", `medal place-${place}`, place), element("strong", "", nickname), element("span", "", show(value)));
-        return step;
-    }));
-    const rest = element("ul", "rest");
-    rest.append(...others.map(({ place, nickname, me, value }) => {
-        const row = element("li", me ? "me" : "");
-        row.append(element("span", "muted", place || "–"), element("span", "", nickname), element("span", "push", show(value)));
+    const highest = Math.max(1, ...places.map(({ value }) => value));
+    const list = element("ol", "standings");
+    list.append(...places.map(({ place, nickname, me, value }) => {
+        const row = element("li", `${me ? "me" : ""}${place === 1 ? " leader" : ""}`);
+        const track = element("span", "track");
+        track.append(element("span", "fill"));
+        track.firstChild.style.width = `${value / highest * 100}%`;
+        row.append(element("span", "place", place || "–"), element("strong", "", nickname), element("span", "push", show(value)), track);
         return row;
     }));
-    box.replaceChildren(...(winners.length ? [podium, rest] : [element("p", "muted", "Nobody has trained yet."), rest]));
+    box.replaceChildren(list);
 }
 
 function toPerson({ nickname, me, gold, silver, bronze, bestSeconds, bestClimbMeters }) {
     const item = element("li", me ? "me" : "");
-    const medals = element("div", "medals");
-    medals.append(...[gold, silver, bronze].map((count, index) => {
-        const box = element("span");
-        box.title = `${["First", "Second", "Third"][index]} place: ${count}`;
-        box.append(element("span", "medal", count), element("span", "small", ["1st", "2nd", "3rd"][index]));
-        return box;
-    }));
+    const medals = element("p", "medals", [[gold, "1st"], [silver, "2nd"], [bronze, "3rd"]]
+        .map(([count, place]) => `${count} × ${place}`).join("   "));
     item.append(element("h3", "", me ? `${nickname} (you)` : nickname), medals,
         element("p", "small muted", `Best week: ${format.time(bestSeconds)} · ${format.meters(bestClimbMeters)} climbed`));
     return item;
@@ -49,7 +40,7 @@ async function load() {
     byId("inside").hidden = race === null;
     if (race === null) return;
     byId("code").textContent = race.code;
-    byId("rule").textContent = `A new race starts every Monday. ${race.countsFiles ? "Synced and imported activities count." : "Only activities synced from Garmin count."} A friend's numbers change when they sync.`;
+    byId("rule").textContent = `The ranking starts again every Monday. ${race.countsFiles ? "Synced and imported activities count." : "Only activities synced from Garmin count."} A friend's numbers change when they sync.`;
     byId("this-week-title").textContent = `This week, from ${format.date(race.monday)}`;
     showRanking(byId("time"), race.thisWeek.time, format.time);
     showRanking(byId("climb"), race.thisWeek.climb, format.meters);
@@ -93,5 +84,8 @@ byId("leave").addEventListener("click", () => {
     });
 });
 
-drawScenery("RACE");
-attempt(load);
+drawScenery("FRIENDS");
+attempt(async () => {
+    await showNav(byId("sports"), { current: "FRIENDS" });
+    await load();
+});

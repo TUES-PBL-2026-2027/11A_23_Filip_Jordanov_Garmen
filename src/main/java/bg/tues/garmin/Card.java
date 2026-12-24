@@ -4,7 +4,7 @@ import bg.tues.garmin.Dashboard.Unit;
 import java.util.function.Function;
 
 /** The user's choices for one card of "My dashboard". */
-public record Card(Kind kind, Group activities, Measure measure, Period period, Size size, Look look) {
+public record Card(Kind kind, Group activities, Measure measure, Period period, Size size, Look look, Long tab) {
 
     /** WEEK, GOAL and PLAN show the training week. LAST is the newest activity. ZONES is the heart rate zones. */
     public enum Kind {
@@ -34,7 +34,7 @@ public record Card(Kind kind, Group activities, Measure measure, Period period, 
     }
 
     public Card(Kind kind, Group activities, Measure measure, Period period) {
-        this(kind, activities, measure, period, null, null);
+        this(kind, activities, measure, period, null, null, null);
     }
 
     /** The activities that a card can use. */
@@ -110,6 +110,7 @@ public record Card(Kind kind, Group activities, Measure measure, Period period, 
 
     boolean isValid() {
         return kind != null && activities != null && measure != null && period != null
+                && (tab == null || activities == Group.ALL && !kind.isTraining())
                 && fits(kind, activities, measure);
     }
 }

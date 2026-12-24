@@ -19,8 +19,10 @@ const filters = {
     sport: sports[address.get("sport")] ? address.get("sport") : "SKIING",
     period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : address.get("period") === "all" ? "" : null,
     source: sourceNames[address.get("source")] ? address.get("source") : "",
+    tab: /^\d+$/.test(address.get("tab")) ? address.get("tab") : "", // one of the user's own categories
     category: "", search: "", countedOnly: false, sort: "DATE", descending: true
 };
+let tabs = [];
 const view = { measure: "distance", step: "", kind: "ALL" }; // an empty step lets Java choose
 let dashboard = null;
 let timeline = null;
@@ -89,26 +91,28 @@ function showTimeline() {
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
 function showSport() {
     drawScenery(filters.sport);
-    for (const button of byId("sports").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.sport === filters.sport);
+    const chosen = filters.tab ? `T${filters.tab}` : filters.sport;
+    for (const button of byId("sports").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.key === chosen);
     const { categories } = sports[filters.sport];
-    byId("category").hidden = categories.length < 2;
+    byId("category").hidden = categories.length < 2 || Boolean(filters.tab);
     menus.category.set([{ value: "", text: "All types" }, ...categories.map(value => ({ value, text: categoryNames[value] }))], filters.category);
     menus.counted.set([{ value: "", text: "All activities" }, { value: "yes", text: "Only real days" }], filters.countedOnly ? "yes" : "");
-    byId("legend").hidden = filters.sport !== "ALL"; // the skiing totals already show the colours
+    byId("legend").hidden = filters.sport !== "ALL" || Boolean(filters.tab); // the skiing totals already show the colours
     byId("legend").replaceChildren(...categories.map(category => {
         const item = element("span");
         item.append(element("span", `swatch ${category}`), categoryNames[category]);
         return item;
     }));
-    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all", ...(filters.source && { source: filters.source }) })}`);
+    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all", ...(filters.source && { source: filters.source }), ...(filters.tab && { tab: filters.tab }) })}`);
 }
 
-const isCurrent = (sport, period, source) => sport === filters.sport && period === filters.period && source === filters.source;
+const isCurrent = (sport, period, source, tab = filters.tab) =>
+    sport === filters.sport && period === filters.period && source === filters.source && tab === filters.tab;
 
 async function loadDashboard() {
-    const { sport, period, source } = filters;
-    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period, source })}`);
-    if (!isCurrent(sport, period, source)) return; // another tab is already loading
+    const { sport, period, source, tab } = filters;
+    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period, source, tab })}`);
+    if (!isCurrent(sport, period, source, tab)) return; // another tab is already loading
     dashboard = result;
     byId("source").hidden = dashboard.sources.length < 2 && !source; // one source needs no filter
     byId("period").classList.toggle("push", byId("source").hidden);
@@ -120,20 +124,20 @@ async function loadDashboard() {
 }
 
 async function loadTimeline() {
-    const { sport, period, source } = filters;
+    const { sport, period, source, tab } = filters;
     const { step } = view;
-    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, source, step })}`);
-    if (!isCurrent(sport, period, source) || step !== view.step) return;
+    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, source, step, tab })}`);
+    if (!isCurrent(sport, period, source, tab) || step !== view.step) return;
     timeline = result;
     showTimeline();
 }
 
 /** Without a choice, or without activities in it, the page starts with the newest season or year. */
 async function chooseNewestPeriod() {
-    const { sport, source, period } = filters;
-    const { periods } = await getJson(`/api/dashboard?${new URLSearchParams({ sport, source })}`);
+    const { sport, source, period, tab } = filters;
+    const { periods } = await getJson(`/api/dashboard?${new URLSearchParams({ sport, source, tab })}`);
     if (period !== null && periods.some(({ startYear }) => String(startYear) === period)) return;
-    if (isCurrent(sport, period, source)) filters.period = String(periods[0]?.startYear ?? "");
+    if (isCurrent(sport, period, source, tab)) filters.period = String(periods[0]?.startYear ?? "");
 }
 
 function toCells(activity) {
@@ -240,8 +244,11 @@ byId("sync").addEventListener("click", async event => {
 
 byId("sports").addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button || button.dataset.sport === filters.sport) return;
-    Object.assign(filters, { sport: button.dataset.sport, period: null, category: "" });
+    if (!button) return;
+    const key = button.dataset.key;
+    if (key === (filters.tab ? `T${filters.tab}` : filters.sport)) return;
+    const own = tabs.find(tab => tabKey(tab) === key && !tab.preset);
+    Object.assign(filters, { sport: own ? own.base : key, tab: own ? String(own.id) : "", period: null, category: "" });
     view.step = "";
     refresh(loadAll);
 });
@@ -279,5 +286,13 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => dash
 refresh(async () => {
     const status = await getJson("/api/garmin/status");
     showStatus(status);
+    tabs = await showNav(byId("sports"), { buttons: true });
+    const own = tabs.find(tab => String(tab.id) === filters.tab && !tab.preset);
+    if (own) filters.sport = own.base;
+    else filters.tab = ""; // the category is gone
+    // A ready tab that the user removed is not the start any more.
+    if (!own && filters.sport !== "ALL" && !tabs.some(tab => tab.preset === filters.sport)) {
+        Object.assign(filters, { sport: "ALL", period: null });
+    }
     if (status.total > 0) await loadAll();
 });

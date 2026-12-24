@@ -24,15 +24,16 @@ public class DashboardController {
 
     @GetMapping("/api/dashboard")
     public Dashboard dashboard(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
-            @RequestParam(required = false) Integer period, @RequestParam(required = false) Source source) {
-        return service.dashboard(user.id(), sport, period, source);
+            @RequestParam(required = false) Integer period, @RequestParam(required = false) Source source,
+            @RequestParam(required = false) Long tab) {
+        return service.dashboard(user.id(), sport, period, source, tab);
     }
 
     @GetMapping("/api/timeline")
     public Timeline timeline(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
             @RequestParam(required = false) Integer period, @RequestParam(required = false) Timeline.Step step,
-            @RequestParam(required = false) Source source) {
-        return service.timeline(user.id(), sport, period, step, source);
+            @RequestParam(required = false) Source source, @RequestParam(required = false) Long tab) {
+        return service.timeline(user.id(), sport, period, step, source, tab);
     }
 
     @GetMapping("/api/activities")
@@ -45,14 +46,16 @@ public class DashboardController {
             @RequestParam(defaultValue = "false") boolean countedOnly,
             @RequestParam(required = false) Source source,
             @RequestParam(defaultValue = "DATE") ActivityRow.Sort sort,
-            @RequestParam(defaultValue = "true") boolean descending) {
-        return service.activities(user.id(), sport, period, category, search, countedOnly, source, sort, descending);
+            @RequestParam(defaultValue = "true") boolean descending,
+            @RequestParam(required = false) Long tab) {
+        return service.activities(user.id(), sport, period, category, search, countedOnly, source, sort, descending,
+                tab);
     }
 
     @GetMapping("/api/activities/{id}")
     public ResponseEntity<ActivityPage> activity(@AuthenticationPrincipal SignedInUser user, @PathVariable String id,
-            @RequestParam(defaultValue = "ALL") Sport sport) {
-        return ResponseEntity.of(service.activity(user.id(), id, sport));
+            @RequestParam(defaultValue = "ALL") Sport sport, @RequestParam(required = false) Long tab) {
+        return ResponseEntity.of(service.activity(user.id(), id, sport, tab));
     }
 
     @PutMapping(path = "/api/activities/{id}/day", consumes = MediaType.APPLICATION_JSON_VALUE)

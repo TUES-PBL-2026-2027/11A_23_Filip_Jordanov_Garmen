@@ -25,6 +25,9 @@ const message = byId("message");
 let choices = null;
 let views = [];
 let training = null; // for the cards of the training week
+let ownTabs = []; // the user's own categories, a card can show one of them
+
+const tabName = id => ownTabs.find(tab => tab.id === id)?.name ?? "Category";
 let edited = null; // the id of the card in the editor
 let draft = { kind: "NUMBER", activities: "ALL", measure: "DAYS", period: "CURRENT", size: "SMALL", look: "BARS" };
 
@@ -224,7 +227,7 @@ function toTile(view) {
     const about = element("p", "muted small about");
     const timed = !trainingKinds.includes(card.kind) && card.kind !== "LAST";
     about.append(element("span", `swatch ${card.activities}`), trainingKinds.includes(card.kind) ? "Training"
-        : `${groupTexts[card.activities]}${timed ? ` · ${periodTexts(card.activities)[card.period]}${periodLabel ? `, ${periodLabel}` : ""}` : ""}`);
+        : `${card.tab ? tabName(card.tab) : groupTexts[card.activities]}${timed ? ` · ${periodTexts(card.activities)[card.period]}${periodLabel ? `, ${periodLabel}` : ""}` : ""}`);
     const grip = element("button", "grip push", "⠿");
     grip.type = "button";
     grip.setAttribute("aria-label", `Move ${title(card)}. Drag it, or use the arrow keys.`);
@@ -274,13 +277,15 @@ function showDraft() {
     if (!measures.includes(draft.measure)) draft.measure = measures[0];
     const options = (texts, values = Object.keys(texts)) => values.map(value => ({ value, text: texts[value] }));
     menus.kind.set(options(kindTexts), draft.kind);
-    menus.activities.set(options(groupTexts, groups), draft.activities);
+    if (trainingKinds.includes(draft.kind)) draft.tab = null;
+    const categories = trainingKinds.includes(draft.kind) ? [] : ownTabs.map(({ id, name }) => ({ value: `tab:${id}`, text: name }));
+    menus.activities.set([...options(groupTexts, groups), ...categories], draft.tab ? `tab:${draft.tab}` : draft.activities);
     menus.measure.set(options(measureTexts, measures), draft.measure);
     menus.period.set(options(periodTexts(draft.activities)), draft.period);
     menus.size.set(options(sizeTexts), draft.size);
     menus.look.set(options(lookTexts), draft.look);
     // A menu without a real choice is not shown.
-    byId("activities").hidden = groups.length < 2;
+    byId("activities").hidden = groups.length + categories.length < 2;
     byId("measure").hidden = measures.length < 2;
     byId("period").hidden = draft.kind === "LAST" || trainingKinds.includes(draft.kind);
     byId("look").hidden = draft.kind !== "CHART";
@@ -301,7 +306,11 @@ const menu = (name, label) => dropdown(byId(name), label, value => {
 });
 const menus = {
     kind: menu("kind", "Show"),
-    activities: menu("activities", "From"),
+    activities: dropdown(byId("activities"), "From", value => {
+        const own = value.startsWith("tab:");
+        Object.assign(draft, { activities: own ? "ALL" : value, tab: own ? Number(value.slice(4)) : null });
+        showDraft();
+    }),
     measure: menu("measure", "Measure"),
     period: menu("period", "Time"),
     size: menu("size", "Size"),
@@ -337,6 +346,7 @@ drawScenery("MINE");
 showTemplates();
 makeSortable(byId("cards"), saveOrder);
 attempt(async () => {
+    ownTabs = (await showNav(byId("sports"), { current: "MINE" })).filter(tab => !tab.preset);
     [choices] = await Promise.all([getJson("/api/cards/choices"), load()]);
     byId("add").disabled = false;
 });

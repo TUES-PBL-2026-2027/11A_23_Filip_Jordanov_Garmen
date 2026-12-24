@@ -85,7 +85,8 @@ function showZones(zones) {
 const address = new URLSearchParams(location.search);
 const id = address.get("id") ?? "";
 const place = { sport: address.get("sport") ?? "ALL", period: address.get("period") ?? "all",
-    ...(address.has("source") && { source: address.get("source") }) };
+    ...(address.has("source") && { source: address.get("source") }),
+    ...(address.has("tab") && { tab: address.get("tab") }) };
 const url = `/api/activities/${encodeURIComponent(id)}`;
 
 function showName({ summary, activity }) {
@@ -228,7 +229,7 @@ byId("weather-on").addEventListener("click", async () => {
 
 async function showActivity() {
     try {
-        const [page, note] = await Promise.all([getJson(`${url}?sport=${encodeURIComponent(place.sport)}`), getJson(`${url}/note`)]);
+        const [page, note] = await Promise.all([getJson(`${url}?${new URLSearchParams({ sport: place.sport, tab: place.tab ?? "" })}`), getJson(`${url}/note`)]);
         const { summary, activity } = page;
         drawScenery({ CYCLING: "CYCLING", OTHER: "ALL" }[summary.category] ?? "SKIING");
         showName(page);

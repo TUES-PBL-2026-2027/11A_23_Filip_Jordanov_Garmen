@@ -28,8 +28,10 @@ public class DashboardService {
 
     private final ActivityRepository repository;
     private final GearService gear;
+    private final TabRepository tabs;
 
-    public DashboardService(ActivityRepository repository, GearService gear) {
+    public DashboardService(ActivityRepository repository, GearService gear, TabRepository tabs) {
+        this.tabs = tabs;
         this.repository = repository;
         this.gear = gear;
     }
@@ -38,38 +40,43 @@ public class DashboardService {
      * @param period the first year of a season, or a calendar year, or null for everything
      * @param source only activities from here, or null for all
      */
-    public Dashboard dashboard(long userId, Sport sport, Integer period, Source source) {
+    public Dashboard dashboard(long userId, Sport sport, Integer period, Source source, Long tab) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
-        List<Activity> ofSport = all.stream().filter(sport::includes).filter(from(source)).toList();
+        Predicate<Activity> inTab = inTab(userId, sport, tab);
+        List<Activity> ofSport = all.stream().filter(inTab).filter(from(source)).toList();
         List<Activity> chosen = inPeriod(ofSport, sport, period);
         List<Activity> counted = chosen.stream().filter(activity -> countedIds.contains(activity.id())).toList();
         return new Dashboard(
-                sources(all, sport),
+                sources(all, inTab),
                 periods(ofSport, sport, countedIds),
                 days(counted),
                 chosen.size() - counted.size(),
-                groups(sport, counted),
+                groups(sport, counted).stream()
+                        // A category of backcountry tours does not need the alpine numbers.
+                        .filter(group -> tab == null || sport != Sport.SKIING
+                                || counted.stream().anyMatch(activity -> activity.category() == group.category()))
+                        .toList(),
                 Trophies.of(sport, counted),
                 timePerType(counted));
     }
 
     /** @param step the time per bar, or null to let the app choose */
-    public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step, Source source) {
+    public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step, Source source, Long tab) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         List<Activity> counted = all.stream().filter(from(source))
-                .filter(activity -> sport.includes(activity) && countedIds.contains(activity.id()))
+                .filter(inTab(userId, sport, tab)).filter(activity -> countedIds.contains(activity.id()))
                 .toList();
         return Timeline.of(inPeriod(counted, sport, period), step);
     }
 
     public List<ActivityRow> activities(long userId, Sport sport, Integer period, Set<Category> categories, String search,
-            boolean countedOnly, Source source, ActivityRow.Sort sort, boolean descending) {
+            boolean countedOnly, Source source, ActivityRow.Sort sort, boolean descending, Long tab) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         String text = search.strip().toLowerCase();
-        return inPeriod(all.stream().filter(sport::includes).filter(from(source)).toList(), sport, period).stream()
+        return inPeriod(all.stream().filter(inTab(userId, sport, tab)).filter(from(source)).toList(), sport, period).stream()
                 .filter(activity -> categories.isEmpty() || categories.contains(activity.category()))
                 .filter(activity -> !countedOnly || countedIds.contains(activity.id()))
                 .filter(activity -> matches(activity, text))
@@ -79,15 +86,16 @@ public class DashboardService {
     }
 
     /** @param sport the tab that the user came from. The previous and next activity are from the same tab. */
-    public Optional<ActivityPage> activity(long userId, String id, Sport sport) {
+    public Optional<ActivityPage> activity(long userId, String id, Sport sport, Long tab) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         return all.stream()
                 .filter(activity -> activity.id().equals(id))
                 .findFirst()
                 .map(activity -> {
+                    Predicate<Activity> inTab = inTab(userId, sport, tab);
                     List<Activity> list = all.stream()
-                            .filter(other -> sport.includes(other) || other == activity)
+                            .filter(other -> inTab.test(other) || other == activity)
                             .toList();
                     int place = list.indexOf(activity);
                     return new ActivityPage(ActivityRow.of(activity, countedIds.contains(id)), activity,
@@ -97,13 +105,13 @@ public class DashboardService {
 
     /** @param choice true or false for the user's own choice, or null to let the app decide */
     public Optional<ActivityPage> chooseDay(long userId, String id, Boolean choice) {
-        return repository.saveDayChoice(userId, id, choice) ? activity(userId, id, Sport.ALL) : Optional.empty();
+        return repository.saveDayChoice(userId, id, choice) ? activity(userId, id, Sport.ALL, null) : Optional.empty();
     }
 
     /** @param name an empty name brings back the name from Garmin */
     public Optional<ActivityPage> rename(long userId, String id, String name) {
         String clean = name == null || name.isBlank() ? null : name.strip();
-        return repository.saveOwnName(userId, id, clean) ? activity(userId, id, Sport.ALL) : Optional.empty();
+        return repository.saveOwnName(userId, id, clean) ? activity(userId, id, Sport.ALL, null) : Optional.empty();
     }
 
     /** The table values, all details, the activities before and after it, and the gear to ask about. */
@@ -128,15 +136,23 @@ public class DashboardService {
         return all.toLowerCase().contains(text);
     }
 
+    /** A tab of the user's own, or else the ready tab of the sport. A tab that is gone shows nothing. */
+    private Predicate<Activity> inTab(long userId, Sport sport, Long tab) {
+        if (tab == null) {
+            return sport::includes;
+        }
+        return tabs.find(userId, tab).<Predicate<Activity>>map(own -> own::includes).orElse(activity -> false);
+    }
+
     private static Predicate<Activity> from(Source source) {
         return activity -> source == null || activity.source() == source;
     }
 
-    private static List<SourceCount> sources(List<Activity> all, Sport sport) {
+    private static List<SourceCount> sources(List<Activity> all, Predicate<Activity> inTab) {
         return Arrays.stream(Source.values())
                 .filter(source -> all.stream().anyMatch(from(source)))
                 .map(source -> new SourceCount(source,
-                        (int) all.stream().filter(from(source)).filter(sport::includes).count()))
+                        (int) all.stream().filter(from(source)).filter(inTab).count()))
                 .toList();
     }
 
