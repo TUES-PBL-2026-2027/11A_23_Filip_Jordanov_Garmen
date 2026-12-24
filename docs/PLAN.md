@@ -71,7 +71,9 @@ A web app that shows a user's Garmin data in personal dashboards.
 ## Notes and weather
 - The user can write a text and save one link for each activity, for example to race results. A sync keeps them.
 - Links must start with http or https, so a link cannot run code in the page.
-- Garmin's Personal API has no weather. Kinora reads it from Open-Meteo, which is free for non-commercial use.
+- Garmin Connect shows weather, but the Personal API does not send it. We checked this on 24 December 2026: the official documentation has no request for it, and the original watch files have no weather messages.
+- The watch can measure temperature, but the body warms the sensor. So Kinora does not use it as weather.
+- Kinora reads the weather from Open-Meteo, which is free for non-commercial use.
 - Weather is off until the user turns it on, because Open-Meteo gets the date, the height, and the place of the activity.
 - Kinora saves the start of an activity rounded to about 1 km, and never the exact point.
 - The weather is calculated by a model for the highest point. It is not a measurement.
