@@ -1,10 +1,36 @@
-// Small helpers for both pages.
+// Small helpers for all pages.
 
+const byId = id => document.getElementById(id);
+
+/** Reads JSON. Without a sign-in, it opens the welcome page. */
 async function getJson(url, options) {
     const response = await fetch(url, options);
-    if (!response.ok) throw new Error(`${url}: ${response.status}`);
-    return response.json();
+    if (response.status === 401 && !location.pathname.endsWith("/welcome.html")) {
+        location.replace("welcome.html");
+        return new Promise(() => {}); // the page is closing
+    }
+    if (!response.ok) throw Object.assign(new Error(`${url}: ${response.status}`), { status: response.status });
+    return response.status === 204 ? null : response.json();
 }
+
+/** Sends a change. The token from the cookie proves that the request comes from this page. */
+function send(url, method, body) {
+    const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? "";
+    return getJson(url, {
+        method,
+        headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(token) },
+        body: body === undefined ? undefined : JSON.stringify(body)
+    });
+}
+
+const garminProblems = {
+    NO_KEY: "Add your Garmin API key in your profile to see your activities.",
+    KEY_REJECTED: "This Garmin key did not work. Check that you copied all of it, or create a new one.",
+    RATE_LIMITED: "Garmin received too many requests. Wait a few minutes, then try again.",
+    UNAVAILABLE: "Garmin did not send usable data. Try again later."
+};
+const categoryNames = { ALPINE: "Alpine", BACKCOUNTRY: "Backcountry", CYCLING: "Cycling", OTHER: "Other" };
+const dayCount = days => `${days} ${days === 1 ? "day" : "days"}`;
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const oneDecimal = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -30,7 +56,9 @@ const format = {
 /** Formats a value by the unit that Java sends. */
 const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time };
 
-const activityUrl = id => `activity.html?id=${encodeURIComponent(id)}`;
+/** The link remembers the tab and the season, for the previous, next, and back links. */
+const activityUrl = (id, { sport, period } = {}) =>
+    `activity.html?${new URLSearchParams({ id, sport: sport ?? "ALL", period: period || "all" })}`;
 
 /** A list of numbers with their names, for dl elements. */
 function figure(label, value) {

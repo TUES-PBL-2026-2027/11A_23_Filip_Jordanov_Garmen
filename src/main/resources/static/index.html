@@ -10,19 +10,10 @@
     <header class="hero band">
         <div class="row">
             <h1 id="title">Kinora</h1>
-            <button id="change-key" class="push" type="button" hidden>Change key</button>
+            <a class="button push" href="profile.html">Profile and gear</a>
             <button id="sync" class="main" type="button" hidden>Sync</button>
         </div>
         <div id="message" class="small" role="status">Loading your activities…</div>
-
-        <form id="key-form" style="margin-top: 1.5rem" hidden>
-            <label for="key">Garmin API key</label>
-            <div class="row">
-                <input id="key" type="password" autocomplete="off" spellcheck="false" required>
-                <button id="save" class="main">Save key</button>
-            </div>
-            <p class="small">Create a key in your <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin settings</a>. The app saves it only on this computer.</p>
-        </form>
 
         <div id="top" hidden>
             <div class="row">
@@ -37,6 +28,7 @@
                 <div><span id="days" class="days"></span><span id="days-label" class="days-label"></span></div>
                 <div id="groups" class="totals" style="margin: 0"></div>
             </div>
+            <div class="chart-card">
             <div class="row chart-head">
                 <h2 id="chart-title"></h2>
                 <div id="legend" class="legend"></div>
@@ -44,6 +36,7 @@
                 <div id="step"></div>
             </div>
             <div id="columns" class="columns" role="group" aria-labelledby="chart-title"></div>
+            </div>
         </div>
     </header>
 
@@ -102,6 +95,7 @@
 
     <script src="vendor/chart.umd.min.js"></script>
     <script src="common.js"></script>
+    <script src="scenery.js"></script>
     <script src="dropdown.js"></script>
     <script src="timeline.js"></script>
     <script src="charts.js"></script>

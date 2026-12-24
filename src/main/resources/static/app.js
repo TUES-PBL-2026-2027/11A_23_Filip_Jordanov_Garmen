@@ -1,13 +1,5 @@
-const problems = {
-    NO_KEY: "Enter your Garmin API key to see your activities.",
-    KEY_REJECTED: "This key did not work. Check that you copied all of it, or create a new one.",
-    RATE_LIMITED: "Garmin received too many requests. Wait a few minutes, then sync again.",
-    UNAVAILABLE: "Garmin did not send usable data. Try again later."
-};
-
 const FIRST_ROWS = 25;
 const singular = { days: "day", runs: "run", activities: "activity" };
-const names = { ALPINE: "Alpine", BACKCOUNTRY: "Backcountry", CYCLING: "Cycling", OTHER: "Other" };
 const everyDay = "Every alpine day counts. A backcountry day needs at least 100 m of climbing or height difference.";
 const sports = {
     SKIING: { days: "ski days", all: "All seasons", categories: ["ALPINE", "BACKCOUNTRY"], rule: everyDay },
@@ -19,7 +11,6 @@ const sports = {
 };
 const steps = { DAY: "Day", WEEK: "Week", MONTH: "Month" };
 
-const byId = id => document.getElementById(id);
 const message = byId("message");
 const table = byId("activities");
 const address = new URLSearchParams(location.search);
@@ -37,20 +28,18 @@ function showStatus({ state, firstName, total, lastSyncedAt }) {
     const needsKey = state === "NO_KEY" || state === "KEY_REJECTED";
     byId("title").textContent = firstName ? `${firstName}’s dashboard` : "Kinora";
     document.title = firstName ? `${firstName}’s dashboard – Kinora` : "Kinora";
-    byId("key-form").hidden = !needsKey;
-    byId("change-key").hidden = needsKey;
     byId("sync").hidden = needsKey;
     byId("top").hidden = total === 0;
     byId("content").hidden = total === 0;
     const time = lastSyncedAt && new Date(lastSyncedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-    message.textContent = problems[state] ?? (time ? `Last sync: ${time}` : "Click Sync to get all your activities.");
+    message.textContent = garminProblems[state] ?? (time ? `Last sync: ${time}` : "Click Sync to get all your activities.");
 }
 
 function toGroup({ category, figures }) {
     const box = element("div", "group");
     if (filters.sport === "SKIING") {
         const title = element("h2");
-        title.append(element("span", `swatch ${category}`), names[category]);
+        title.append(element("span", `swatch ${category}`), categoryNames[category]);
         box.append(title);
     }
     const list = element("dl", "figures");
@@ -62,7 +51,7 @@ function toGroup({ category, figures }) {
 function toTrophy({ title, value, unit, activityId, activityName, day }) {
     const item = element("li");
     const link = element("a");
-    link.href = activityUrl(activityId);
+    link.href = activityUrl(activityId, filters);
     link.append(element("span", "", title), element("strong", "", units[unit](value)),
         element("span", "where", `${activityName ?? "Activity"}, ${format.date(day)}`));
     item.append(link);
@@ -92,16 +81,16 @@ function showTimeline() {
 
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
 function showSport() {
-    document.body.dataset.sport = filters.sport;
+    drawScenery(filters.sport);
     for (const button of byId("sports").children) button.setAttribute("aria-pressed", button.dataset.sport === filters.sport);
     const { categories } = sports[filters.sport];
     byId("category").hidden = categories.length < 2;
-    menus.category.set([{ value: "", text: "All types" }, ...categories.map(value => ({ value, text: names[value] }))], filters.category);
+    menus.category.set([{ value: "", text: "All types" }, ...categories.map(value => ({ value, text: categoryNames[value] }))], filters.category);
     menus.counted.set([{ value: "", text: "All activities" }, { value: "yes", text: "Only real days" }], filters.countedOnly ? "yes" : "");
     byId("legend").hidden = filters.sport !== "ALL"; // the skiing totals already show the colours
     byId("legend").replaceChildren(...categories.map(category => {
         const item = element("span");
-        item.append(element("span", `swatch ${category}`), names[category]);
+        item.append(element("span", `swatch ${category}`), categoryNames[category]);
         return item;
     }));
     history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all" })}`);
@@ -138,7 +127,7 @@ async function chooseNewestPeriod() {
 function toCells(activity) {
     const name = element("span");
     const link = element("a", "", activity.name ?? "Activity");
-    link.href = activityUrl(activity.id);
+    link.href = activityUrl(activity.id, filters);
     name.append(link);
     if (!activity.counted) name.append(element("span", "tag", "not a day"));
     const type = element("span");
@@ -189,17 +178,6 @@ async function attempt(action, failure) {
     }
 }
 
-async function sendToGarmin(button, waiting, url, method, body) {
-    button.disabled = true;
-    message.textContent = waiting;
-    await attempt(async () => {
-        const status = await getJson(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        showStatus(status);
-        await loadAll();
-    }, "This did not work. Try again.");
-    button.disabled = false;
-}
-
 const menus = {
     period: dropdown(byId("period"), "Period", value => {
         filters.period = value;
@@ -226,20 +204,16 @@ const menus = {
 
 const refresh = action => attempt(action, "The app could not load your activities.");
 
-byId("sync").addEventListener("click", event =>
-    sendToGarmin(event.currentTarget, "Getting your activities from Garmin…", "/api/garmin/sync", "POST", {}));
-
-byId("key-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const key = byId("key").value;
-    byId("key").value = "";
-    await sendToGarmin(byId("save"), "Checking the key and getting your activities…", "/api/garmin/key", "PUT", { key });
-});
-
-byId("change-key").addEventListener("click", () => {
-    byId("change-key").hidden = true;
-    byId("key-form").hidden = false;
-    byId("key").focus();
+byId("sync").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    message.textContent = "Getting your activities from Garmin…";
+    await attempt(async () => {
+        const status = await send("/api/garmin/sync", "POST", {});
+        await loadAll();
+        showStatus(status);
+    }, "This did not work. Try again.");
+    button.disabled = false;
 });
 
 byId("sports").addEventListener("click", event => {

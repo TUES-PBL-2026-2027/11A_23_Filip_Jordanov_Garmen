@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Welcome – Kinora</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-sport="SKIING">
+    <header class="hero welcome band">
+        <h1>Kinora</h1>
+        <p>Your ski days, rides, and gear in one place.</p>
+        <div class="card">
+            <div id="ways" class="tabs" role="group" aria-label="Sign in or create an account">
+                <button type="button" data-form="signin" aria-pressed="true">Sign in</button>
+                <button type="button" data-form="key-step" aria-pressed="false">Create account</button>
+            </div>
+
+            <form id="signin" class="fields">
+                <label>Email <input name="email" type="email" autocomplete="username" required></label>
+                <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="main">Sign in</button>
+            </form>
+
+            <form id="key-step" class="fields" hidden>
+                <h2>Step 1 of 2: connect Garmin</h2>
+                <button id="saved-key" type="button" hidden>Use the key that is already on this computer</button>
+                <label>Garmin API key <input name="key" type="password" autocomplete="off" spellcheck="false" required></label>
+                <p class="small">Create a key in your <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin settings</a>. Kinora encrypts it before saving.</p>
+                <button class="main">Check key</button>
+            </form>
+
+            <form id="account-step" class="fields" hidden>
+                <h2>Step 2 of 2: your account</h2>
+                <p id="found" class="small"></p>
+                <label>First name <input name="firstName" autocomplete="given-name" maxlength="60" required></label>
+                <label>Email <input name="email" type="email" autocomplete="username" required></label>
+                <label>Password, at least 8 characters <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+                <button class="main">Create account</button>
+            </form>
+            <p id="message" role="alert"></p>
+        </div>
+    </header>
+    <script src="common.js"></script>
+    <script src="scenery.js"></script>
+    <script src="welcome.js"></script>
+</body>
+</html>

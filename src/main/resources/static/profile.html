@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile and gear – Kinora</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-sport="ALL">
+    <header class="hero one band">
+        <div class="row">
+            <a class="button" href="./">Dashboard</a>
+            <button id="signout" class="push" type="button">Sign out</button>
+        </div>
+        <h1>Profile and gear</h1>
+        <div id="message" role="status"></div>
+    </header>
+    <main class="sections band">
+        <section>
+            <h2>You</h2>
+            <form id="name-form" class="row spaced">
+                <label>First name <input name="firstName" autocomplete="given-name" maxlength="60" required></label>
+                <button>Save name</button>
+            </form>
+            <p>Email: <span id="email"></span></p>
+        </section>
+
+        <section>
+            <h2>Services</h2>
+            <p class="muted">You can connect one key per service.</p>
+            <ul class="items">
+                <li>
+                    <div class="row"><strong>Garmin</strong> <span id="garmin-state" class="muted"></span>
+                        <button id="change-key" class="push" type="button">Change key</button></div>
+                    <form id="key-form" class="row spaced" hidden>
+                        <label>New Garmin API key <input name="key" type="password" autocomplete="off" spellcheck="false" required></label>
+                        <button class="main">Save key</button>
+                    </form>
+                </li>
+                <li><strong>Strava</strong> <span class="muted">Not ready yet</span></li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Gear</h2>
+            <p class="muted">Kinora asks about this gear on each activity. Only your “yes” counts.</p>
+            <ul id="gear" class="items"></ul>
+            <form id="gear-form" class="fields wide">
+                <h3 id="gear-form-title">Add gear</h3>
+                <label>Name <input name="name" maxlength="80" placeholder="For example, touring boots" required></label>
+                <fieldset>
+                    <legend>Ask me about it for</legend>
+                    <label class="check"><input type="checkbox" name="categories" value="ALPINE"> Alpine</label>
+                    <label class="check"><input type="checkbox" name="categories" value="BACKCOUNTRY"> Backcountry</label>
+                    <label class="check"><input type="checkbox" name="categories" value="CYCLING"> Cycling</label>
+                    <label class="check"><input type="checkbox" name="categories" value="OTHER"> Other activities</label>
+                </fieldset>
+                <div class="row">
+                    <button class="main">Save gear</button>
+                    <button id="cancel" type="button" hidden>Cancel</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="common.js"></script>
+    <script src="scenery.js"></script>
+    <script src="profile.js"></script>
+</body>
+</html>

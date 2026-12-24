@@ -8,7 +8,7 @@ const measures = {
 };
 
 const dateText = (date, options) => new Date(`${date}T00:00`).toLocaleDateString("en-GB", options);
-const dayCount = days => `${days} ${days === 1 ? "day" : "days"}`;
+
 
 function barTitle(bar, step) {
     if (step === "MONTH") return dateText(bar.start, { month: "long", year: "numeric" });
@@ -47,7 +47,7 @@ function showBar(bar, step) {
     byId("bar-activities").replaceChildren(...bar.activities.map(activity => {
         const item = element("li");
         const link = element("a");
-        link.href = activityUrl(activity.id);
+        link.href = activityUrl(activity.id, filters);
         const start = new Date(activity.startedLocal);
         const time = start.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
         const name = element("span", "what");

@@ -8,12 +8,29 @@
 </head>
 <body data-sport="SKIING">
     <header class="hero one band">
-        <a id="back" href="./">← Dashboard</a>
-        <h1 id="name">Loading…</h1>
+        <nav class="row" aria-label="Activities">
+            <a id="back" class="button" href="./">Dashboard</a>
+            <a id="previous" class="button push" rel="prev" hidden></a>
+            <a id="next" class="button" rel="next" hidden></a>
+        </nav>
+        <div class="row title">
+            <h1 id="name">Loading…</h1>
+            <button id="rename" type="button" hidden>Rename</button>
+        </div>
+        <form id="name-form" class="row title" hidden>
+            <input id="own-name" maxlength="120" aria-label="Name in Kinora">
+            <button class="main">Save name</button>
+            <button id="cancel" type="button">Cancel</button>
+        </form>
         <div id="about"></div>
         <dl id="main-figures" class="figures"></dl>
     </header>
     <main id="content" class="sections band" hidden>
+        <section id="gear-card">
+            <h2>Did you use this gear?</h2>
+            <p id="gear-hint" class="muted"></p>
+            <ul id="gear" class="items"></ul>
+        </section>
         <section id="day-card">
             <h2>Is this a real day?</h2>
             <p id="day-result"></p>
@@ -42,6 +59,7 @@
         </section>
     </main>
     <script src="common.js"></script>
+    <script src="scenery.js"></script>
     <script src="activity.js"></script>
 </body>
 </html>

@@ -1,0 +1,85 @@
+const signUpProblems = {
+    EMAIL_WRONG: "Check your email address.",
+    EMAIL_TAKEN: "This email already has an account. Sign in instead.",
+    NAME_MISSING: "Enter your first name.",
+    PASSWORD_WRONG_LENGTH: "Use a password with 8 to 72 characters."
+};
+const forms = ["signin", "key-step", "account-step"];
+
+function showForm(name) {
+    for (const form of forms) byId(form).hidden = form !== name;
+    for (const button of byId("ways").children) {
+        button.setAttribute("aria-pressed", (button.dataset.form === "signin") === (name === "signin"));
+    }
+    byId("message").textContent = "";
+    byId(name).querySelector("input").focus();
+}
+
+/** Sends a form once. The action gets the values and returns a problem text, or nothing. */
+async function submit(form, action) {
+    const buttons = form.querySelectorAll("button");
+    buttons.forEach(button => { button.disabled = true; });
+    byId("message").textContent = "";
+    try {
+        byId("message").textContent = await action(Object.fromEntries(new FormData(form))) ?? "";
+    } catch (error) {
+        console.error(error);
+        byId("message").textContent = "This did not work. Try again.";
+    }
+    buttons.forEach(button => { button.disabled = false; });
+}
+
+async function checkKey(values) {
+    const { state, firstName } = await send("/api/signup/key", "POST", values);
+    byId("key-step").reset();
+    if (state !== "READY") return garminProblems[state];
+    showForm("account-step");
+    const form = byId("account-step");
+    form.elements.firstName.value = firstName;
+    byId("found").textContent = firstName
+        ? `Garmin says that you are ${firstName}. You can change the name. Garmin does not share your email, so enter it here.`
+        : "Garmin did not send a name or an email, so enter them here.";
+    form.elements[firstName ? "email" : "firstName"].focus();
+}
+
+byId("ways").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button) showForm(button.dataset.form);
+});
+
+byId("signin").addEventListener("submit", event => {
+    event.preventDefault();
+    submit(event.target, async values => {
+        try {
+            await send("/api/signin", "POST", values);
+            location.replace("./");
+        } catch (error) {
+            if (error.status === 401) return "The email or the password is wrong.";
+            throw error;
+        }
+    });
+});
+
+byId("key-step").addEventListener("submit", event => {
+    event.preventDefault();
+    submit(event.target, checkKey);
+});
+
+byId("saved-key").addEventListener("click", () => submit(byId("key-step"), () => checkKey({ useSavedKey: true })));
+
+byId("account-step").addEventListener("submit", event => {
+    event.preventDefault();
+    submit(event.target, async values => {
+        const { problem } = await send("/api/signup/account", "POST", values);
+        if (problem) return signUpProblems[problem];
+        byId("message").textContent = "Getting your activities from Garmin…";
+        await send("/api/garmin/sync", "POST", {}).catch(console.error); // the dashboard can sync again
+        location.replace("./");
+    });
+});
+
+drawScenery("SKIING");
+getJson("/api/signup/options").then(({ savedKey }) => {
+    byId("saved-key").hidden = !savedKey;
+    if (savedKey) showForm("key-step");
+});

@@ -14,16 +14,27 @@
 
     --sky-top: light-dark(#6fbbe0, #05161e);
     --sky-low: light-dark(#e4f3f3, #1a4a5c);
+    --far: light-dark(#b4d9e8, #133a49);
+    --near: light-dark(#93c5da, #0f2f3c);
+    --snow: light-dark(#ffffff, #6d97a8);
+    --sun: light-dark(#ffffff, #ffffff);
     --band: light-dark(#0f4252, #0f3947);
 }
 body[data-sport="CYCLING"] {
     --sky-top: light-dark(#f9cf5f, #10190d);
     --sky-low: light-dark(#fff5d6, #4a5a28);
+    --far: light-dark(#cfe08a, #3a4d20);
+    --near: light-dark(#a5cb63, #2b401a);
+    --snow: light-dark(#fff7dc, #7d8a4c);
+    --sun: light-dark(#ffef9f, #d9b541);
     --band: light-dark(#1d4a32, #173c29);
 }
 body[data-sport="ALL"] {
     --sky-top: light-dark(#f0a27f, #1b1013);
     --sky-low: light-dark(#fdeadb, #6b3a35);
+    --far: light-dark(#e9b39d, #552e2e);
+    --near: light-dark(#c98d80, #361e23);
+    --sun: light-dark(#ffe3b0, #e58a5c);
     --band: light-dark(#4f2d35, #40252c);
 }
 
@@ -41,20 +52,27 @@ a { color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
 
-button, input { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 1rem; min-height: 2.75rem; }
+button, input, .button { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 1rem; min-height: 2.75rem; }
+.button { display: inline-flex; align-items: center; text-decoration: none; }
 button { cursor: pointer; }
-button:hover { background: var(--hover); }
+button:hover, .button:hover { background: var(--hover); }
 button:disabled { opacity: 0.6; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .choices button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); }
 
-/* Top of the page: the numbers stand in the sky above the mountains. */
+/* Top of the page: every tab has its own landscape. */
 .hero { position: relative; padding-bottom: 0; background: linear-gradient(var(--sky-top), var(--sky-low) 75%); }
-.hero button:not(.main) { background: color-mix(in srgb, var(--page) 70%, transparent); border-color: transparent; }
-.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin-top: 1.25rem; }
-.hero .tabs button { padding: 0.25rem 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; font-size: 1.125rem; font-weight: 600; }
-.hero .tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); }
+.hero > * { position: relative; z-index: 1; }
+.hero > .scenery { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hero button:not(.main), .hero .button { background: color-mix(in srgb, var(--page) 70%, transparent); border-color: transparent; }
+/* Each tab has the colour of its landscape. The open tab is solid. */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 1.25rem; }
+.hero .tabs button { --tab: #6fbbe0; padding: 0.5rem 1.25rem; border: 2px solid color-mix(in srgb, var(--tab) 70%, var(--ink)); background: color-mix(in srgb, var(--tab) 35%, var(--page)); font-size: 1.0625rem; font-weight: 600; }
+.hero .tabs button[data-sport="CYCLING"] { --tab: #a5cb63; }
+.hero .tabs button[data-sport="ALL"] { --tab: #ee9c78; }
+.hero .tabs button:hover { background: color-mix(in srgb, var(--tab) 60%, var(--page)); }
+.hero .tabs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); }
 .totals { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.5rem clamp(2rem, 6vw, 5rem); margin-top: 2rem; }
 .days { font-size: clamp(5rem, 13vw, 9rem); font-weight: 750; line-height: 0.8; letter-spacing: -0.05em; }
 .days-label { display: block; margin-top: 1rem; font-size: 1.125rem; font-weight: 600; }
@@ -63,14 +81,14 @@ button.main { background: var(--accent); border-color: var(--accent); color: var
 .figures div { display: flex; flex-direction: column-reverse; }
 .figures dt { font-size: 0.9375rem; }
 .figures dd { margin: 0; font-size: clamp(1.5rem, 3vw, 2.125rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; }
-.chart-head { margin-top: 2.5rem; }
+.chart-card { margin: 2.25rem -0.75rem 0; padding: 1rem 0.75rem 0; border-radius: 1rem 1rem 0 0; background: color-mix(in srgb, var(--page) 62%, transparent); }
 .chart-head .legend { margin-top: 0; }
 
 /* The main chart. Every column is a button. */
-.columns { display: flex; overflow-x: auto; margin-top: 0.75rem; padding-bottom: 1.25rem; }
+.columns { display: flex; overflow-x: auto; margin-top: 0.75rem; padding-bottom: 1rem; }
 .hero button.column { flex: 1 0 4.25rem; max-width: 16rem; display: flex; flex-direction: column; padding: 0.75rem 0 0.5rem; border: 0; border-radius: 0.75rem; background: none; }
-.hero button.column:hover:enabled { background: color-mix(in srgb, var(--page) 35%, transparent); }
-.hero button.column[aria-pressed="true"] { background: color-mix(in srgb, var(--page) 65%, transparent); }
+.hero button.column:hover:enabled { background: color-mix(in srgb, var(--page) 60%, transparent); }
+.hero button.column[aria-pressed="true"] { background: var(--page); }
 .hero button.column:disabled { opacity: 0.55; }
 .stack { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 15rem; padding-top: 1.75rem; border-bottom: 2px solid var(--ink); }
 .piece { flex: none; width: min(3rem, 70%); background: var(--other); }
@@ -143,12 +161,31 @@ th[aria-sort="descending"] button::after { content: " ↓"; }
 .tag { margin-left: 0.5rem; padding: 0.0625rem 0.5rem; border: 1px solid var(--line); border-radius: 1rem; font-size: 0.8125rem; color: var(--muted); }
 .empty { padding: 2rem 0; text-align: center; }
 
-#key-form label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
-#key-form input { width: min(28rem, 100%); }
+
+/* Forms and lists on the welcome, profile, and activity pages */
+.hero.welcome { min-height: 100vh; }
+.card { width: min(30rem, 100%); margin-top: 1.5rem; padding: 0.25rem 1.5rem 1.5rem; border-radius: 1rem; background: var(--page); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
+.hero .card #saved-key { border: 2px solid var(--ink); background: var(--page); font-weight: 600; }
+.fields { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.fields.wide { max-width: 34rem; }
+.fields h2, .fields h3 { font-size: 1.125rem; margin: 0; }
+.fields p { margin: 0; }
+label { font-weight: 600; }
+label input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 0.25rem; font-weight: 400; }
+fieldset { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 400; }
+.check input { width: 1.125rem; height: 1.125rem; min-height: 0; accent-color: var(--accent); }
+.spaced { align-items: flex-end; margin-top: 1rem; }
+.items { margin: 0.75rem 0 1.5rem; padding: 0; list-style: none; }
+.items > li { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 
 /* Page of one activity */
+.title { margin: 1.25rem 0 0.375rem; }
+.title h1 { overflow-wrap: anywhere; }
+#own-name { flex: 1 1 16rem; font-size: 1.25rem; }
 .hero.one { padding-bottom: clamp(1.75rem, 4vw, 3rem); }
-.hero.one h1 { margin-top: 1.25rem; }
+.hero.one > h1 { margin-top: 1.25rem; }
 .hero.one .figures { margin-top: 1.75rem; gap: 1rem 2.5rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1.5rem; margin: 1.25rem 0 0; }
 .grid div { display: flex; flex-direction: column-reverse; }
