@@ -1,4 +1,4 @@
-// Drag and drop for the cards. A copy with a shadow follows the finger or the mouse, and the other cards glide
+// Drag and drop for cards and rows. A copy with a shadow follows the finger or the mouse, and the other cards glide
 // out of its way. Works with a mouse, a touch screen, and the arrow keys.
 
 const GLIDE = { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
@@ -19,6 +19,7 @@ function glide(list, change) {
 
 function makeSortable(list, onDrop) {
     let drag = null;
+    const itemAt = element => [...list.children].find(item => item.contains(element));
     const moveTo = (item, target) => {
         const items = [...list.children];
         glide(list, () => items.indexOf(item) < items.indexOf(target) ? target.after(item) : target.before(item));
@@ -27,8 +28,7 @@ function makeSortable(list, onDrop) {
     function follow() {
         const { copy, item, x, y, left, top } = drag;
         copy.style.translate = `${x - left}px ${y - top}px`;
-        const target = document.elementFromPoint(x, y)?.closest("li");
-        const over = target && target.parentElement === list ? target : null;
+        const over = itemAt(document.elementFromPoint(x, y)) ?? null;
         // Move only when the pointer reaches another card, so cards do not jump back and forth.
         if (over !== drag.over) {
             drag.over = over;
@@ -54,13 +54,13 @@ function makeSortable(list, onDrop) {
         removeEventListener("pointermove", move);
         removeEventListener("pointerup", drop);
         removeEventListener("pointercancel", drop);
+        const home = item.getBoundingClientRect();
         onDrop(); // save first, the animation is only for the eyes
         const land = () => {
             copy.remove();
             item.classList.remove("away");
         };
         if (calm.matches) return land();
-        const home = item.getBoundingClientRect();
         const at = copy.getBoundingClientRect();
         copy.animate([{ transform: "none" },
             { transform: `translate(${home.left - at.left}px, ${home.top - at.top}px)`, boxShadow: "none", scale: 1 }],
@@ -75,7 +75,7 @@ function makeSortable(list, onDrop) {
     }
 
     list.addEventListener("pointerdown", event => {
-        const item = event.target.closest("li.tile");
+        const item = itemAt(event.target);
         const grabbed = event.target.closest(".grip") || (list.classList.contains("editing") && !event.target.closest("a, button"));
         if (drag || !item || !grabbed || event.button !== 0) return;
         event.preventDefault();
@@ -98,7 +98,7 @@ function makeSortable(list, onDrop) {
         const grip = event.target.closest(".grip");
         if (!step || !grip) return;
         event.preventDefault();
-        const item = grip.closest("li");
+        const item = itemAt(grip);
         const target = step < 0 ? item.previousElementSibling : item.nextElementSibling;
         if (!target) return;
         moveTo(item, target);

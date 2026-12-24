@@ -1,4 +1,4 @@
-// The user arranges the tabs of the start page.
+// The user arranges the start page and its tabs.
 
 const presets = { SKIING: ["ALPINE", "BACKCOUNTRY"], CYCLING: ["CYCLING"] };
 const presetNames = { SKIING: "Skiing", CYCLING: "Cycling" };
@@ -9,7 +9,12 @@ const fillings = {
     Water: /boat|kayak|sail|surf|swim|paddl|rowing/
 };
 
+const sectionNames = {
+    WEEK: "This week", CHART: "Distance per day", TYPES: "Time per activity type (All activities)",
+    TROPHIES: "Trophies", ACTIVITIES: "All activities"
+};
 const message = byId("message");
+let layout = null;
 let tabs = [];
 let types = [];
 let saved = [];
@@ -25,27 +30,30 @@ function button(text, label, action, disabled = false) {
     return result;
 }
 
-function swap(a, b) {
-    [tabs[a], tabs[b]] = [tabs[b], tabs[a]];
-    show();
+/** One row that the user can drag. */
+function toSortable(what) {
+    const row = element("li", "sortable");
+    const grip = element("button", "grip", "⠿");
+    grip.type = "button";
+    grip.setAttribute("aria-label", `Move ${what}. Drag it, or use the arrow keys.`);
+    const head = element("div", "row");
+    head.append(grip);
+    row.append(head);
+    return [row, head];
 }
 
-function toRow(tab, index) {
-    const row = element("li");
+function toRow(tab) {
+    const [row, head] = toSortable(tab.name);
+    row.tab = tab;
     const name = element("input");
     name.value = tab.name;
     name.maxLength = 20;
     name.setAttribute("aria-label", "Name of the tab");
     name.addEventListener("input", () => tab.name = name.value);
-    const head = element("div", "row");
-    head.append(name,
-        button("↑", `Move ${tab.name} up`, () => swap(index, index - 1), index === 0),
-        button("↓", `Move ${tab.name} down`, () => swap(index, index + 1), index === tabs.length - 1),
-        button("Remove", `Remove ${tab.name}`, () => {
-            tabs.splice(index, 1);
-            show();
-        }));
-    row.append(head);
+    head.append(name, button("Remove", `Remove ${tab.name}`, () => {
+        tabs.splice(tabs.indexOf(tab), 1);
+        show();
+    }));
     if (tab.preset) {
         row.append(element("p", "muted small", `The ready ${presetNames[tab.preset].toLowerCase()} tab.`),
             button("Choose its activities myself", `Choose the activities of ${tab.name}`, () => {
@@ -87,6 +95,23 @@ function show() {
         .map(([text, tab]) => button(text, `Add ${text}`, () => add(structuredClone(tab)), tabs.length >= 8)));
 }
 
+function toSection(section) {
+    const [row, head] = toSortable(sectionNames[section]);
+    row.dataset.section = section;
+    const label = element("label", "push");
+    const box = element("input");
+    box.type = "checkbox";
+    box.checked = !layout.hidden.includes(section);
+    box.addEventListener("change", () => layout.hidden = box.checked
+        ? layout.hidden.filter(other => other !== section) : [...layout.hidden, section]);
+    label.append(box, " Show");
+    head.append(element("strong", "", sectionNames[section]), label);
+    return row;
+}
+
+makeSortable(byId("sections"), () => layout.order = [...byId("sections").children].map(row => row.dataset.section));
+makeSortable(byId("list"), () => tabs = [...byId("list").children].map(row => row.tab));
+
 byId("save").addEventListener("click", async () => {
     const empty = tabs.find(tab => !tab.name.trim() || (!tab.preset && tab.types.length === 0));
     if (empty) {
@@ -96,6 +121,7 @@ byId("save").addEventListener("click", async () => {
     const gone = saved.filter(id => !tabs.some(tab => tab.id === id));
     if (gone.length && !confirm("Cards that show a removed category go away too. Save?")) return;
     try {
+        await send("/api/layout", "PUT", layout);
         await send("/api/tabs", "PUT", tabs.map(({ id, name, preset, types }) => ({ id, name, preset, types })));
         location.href = "./";
     } catch (error) {
@@ -105,12 +131,14 @@ byId("save").addEventListener("click", async () => {
 });
 
 drawScenery("MINE");
-getJson("/api/tabs").then(answer => {
+Promise.all([getJson("/api/tabs"), getJson("/api/layout")]).then(([answer, page]) => {
     ({ tabs, types } = answer);
+    layout = page;
+    byId("sections").replaceChildren(...layout.order.map(toSection));
     saved = tabs.map(({ id }) => id).filter(Boolean);
     byId("save").disabled = false;
     show();
 }).catch(error => {
     console.error(error);
-    message.textContent = "The app could not load your tabs.";
+    message.textContent = "The app could not load your settings.";
 });

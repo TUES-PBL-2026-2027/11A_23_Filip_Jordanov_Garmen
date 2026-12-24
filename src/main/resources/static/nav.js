@@ -23,8 +23,8 @@ async function showNav(box, { current, buttons = false } = {}) {
         result.dataset.sport = look;
         return result;
     };
-    const edit = element("a", "edit-tabs", "Edit tabs");
-    edit.href = "tabs.html";
+    const edit = element("a", "edit-tabs", "Settings");
+    edit.href = "settings.html";
     box.replaceChildren(
         ...tabs.map(tab => item(tabKey(tab), tab.name, tab.preset ?? "CUSTOM")),
         item("ALL", "All activities", "ALL"),

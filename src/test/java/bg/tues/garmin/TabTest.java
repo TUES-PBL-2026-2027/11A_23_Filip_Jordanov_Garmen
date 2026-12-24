@@ -75,6 +75,19 @@ class TabTest {
     }
 
     @Test
+    void keepsTheArrangementOfTheStartPage() throws Exception {
+        anna.read("/api/layout").andExpect(jsonPath("$.order[0]").value("WEEK")).andExpect(jsonPath("$.hidden").isEmpty());
+
+        anna.change("/api/layout", "{\"order\": [\"TROPHIES\", \"WEEK\"], \"hidden\": [\"CHART\"]}")
+                .andExpect(status().isNoContent());
+
+        anna.read("/api/layout").andExpect(jsonPath("$.order[0]").value("TROPHIES"))
+                .andExpect(jsonPath("$.order.length()").value(5))
+                .andExpect(jsonPath("$.hidden[0]").value("CHART"));
+        anna.change("/api/layout", "{\"order\": [\"SECRET\"]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void refusesWrongTabsAndOtherPeoplesTabs() throws Exception {
         anna.change("/api/tabs", "[{\"name\": \"\", \"types\": [\"running\"]}]").andExpect(status().isBadRequest());
         anna.change("/api/tabs", "[{\"name\": \"Empty\", \"types\": []}]").andExpect(status().isBadRequest());

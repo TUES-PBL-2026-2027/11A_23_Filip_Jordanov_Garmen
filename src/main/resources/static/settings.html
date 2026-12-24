@@ -3,20 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Edit tabs – Kinora</title>
+    <title>Settings – Kinora</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-sport="MINE">
     <header class="hero one band">
         <div class="row">
-            <h1>Edit tabs</h1>
+            <h1>Settings</h1>
             <a class="button push" href="./">Back to the dashboard</a>
         </div>
     </header>
     <main class="band">
-        <p>Choose the tabs of your start page. A category of your own can hold any activity types. "All activities", "My dashboard", and "Friends" always stay.</p>
-        <ul id="list" class="tab-list"></ul>
-        <h2>Add a tab</h2>
+        <h2>Start page</h2>
+        <p>Drag the parts into the order you want. Untick a part to hide it. Your numbers stay at the top.</p>
+        <ul id="sections" class="sort-list"></ul>
+
+        <h2>Tabs</h2>
+        <p>Drag to reorder. A category of your own can hold any activity types. "All activities", "My dashboard", and "Friends" always stay.</p>
+        <ul id="list" class="sort-list"></ul>
+        <h3>Add a tab</h3>
         <div id="add" class="row"></div>
         <div class="row save-row">
             <button id="save" class="main" type="button" disabled>Save</button>
@@ -25,6 +30,7 @@
     </main>
     <script src="common.js"></script>
     <script src="scenery.js"></script>
-    <script src="tabs.js"></script>
+    <script src="sortable.js"></script>
+    <script src="settings.js"></script>
 </body>
 </html>

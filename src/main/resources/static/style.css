@@ -340,9 +340,9 @@ summary { cursor: pointer; }
 .head .about { min-width: 0; }
 .grip { min-height: 0; padding: 0 0.5rem; border: 0; background: none; color: var(--muted); font-size: 1.25rem; cursor: grab; touch-action: none; }
 .tiles.editing .tile { cursor: grab; user-select: none; touch-action: none; border-style: dashed; }
-.tile.away { border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--page)); }
-.tile.away > * { visibility: hidden; }
-.tile.lifted { position: fixed; z-index: 20; box-sizing: border-box; margin: 0; list-style: none; pointer-events: none; overflow: hidden; scale: 1.04; border-color: var(--accent); box-shadow: 0 28px 56px rgb(0 0 0 / 0.65), 0 8px 18px rgb(0 0 0 / 0.45); cursor: grabbing; animation: lift 0.2s ease-out; }
+.tile.away, .sortable.away { border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--page)); }
+.away > * { visibility: hidden; }
+.lifted { position: fixed; z-index: 20; box-sizing: border-box; margin: 0; list-style: none; pointer-events: none; overflow: hidden; scale: 1.04; border-color: var(--accent); box-shadow: 0 28px 56px rgb(0 0 0 / 0.65), 0 8px 18px rgb(0 0 0 / 0.45); cursor: grabbing; animation: lift 0.2s ease-out; }
 @keyframes lift { from { scale: 1; box-shadow: 0 0 0 rgb(0 0 0 / 0); } }
 .tools button { padding: 0.25rem 0.75rem; min-height: 2.25rem; }
 .tools button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
@@ -380,8 +380,11 @@ svg.line circle { fill: var(--accent); }
 .people li.me { border-color: #3fae9d; }
 .people .medals { margin: 0.5rem 0; white-space: pre; }
 /* The editor of the tabs */
-.tab-list { margin: 1.25rem 0 2rem; padding: 0; list-style: none; }
-.tab-list > li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.sort-list { max-width: 48rem; margin: 1rem 0 2.5rem; padding: 0; list-style: none; }
+.sortable { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--page); list-style: none; }
+.sortable + .sortable { margin-top: 0.625rem; }
+.sortable.lifted { margin: 0; }
+.sortable label { display: flex; align-items: center; gap: 0.375rem; }
 .types { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0.75rem 0 0; padding: 0; border: 0; }
 .types legend { padding: 0 0 0.25rem; }
 .types label { display: flex; align-items: center; gap: 0.375rem; }
@@ -391,3 +394,4 @@ svg.line circle { fill: var(--accent); }
 #join-box form { display: grid; gap: 0.75rem; min-width: 16rem; align-content: start; }
 #join-box label { display: grid; }
 @media (max-width: 45rem) { .rankings { grid-template-columns: 1fr; } }
+.off { display: none !important; }

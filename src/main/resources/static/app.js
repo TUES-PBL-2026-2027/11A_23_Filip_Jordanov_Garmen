@@ -88,6 +88,21 @@ function showTimeline() {
     drawTimeline(timeline, view.measure);
 }
 
+const sectionBoxes = {
+    WEEK: ["week-band"], CHART: ["chart-band", "bar-details"], TYPES: ["types-card"],
+    TROPHIES: ["trophies-band"], ACTIVITIES: ["list-band"]
+};
+
+/** Puts the parts of the page in the user's order. A class hides them, because the page uses "hidden" itself. */
+function arrange({ order, hidden }) {
+    for (const section of order) {
+        for (const box of sectionBoxes[section].map(byId)) {
+            box.classList.toggle("off", hidden.includes(section));
+            byId("content").append(box);
+        }
+    }
+}
+
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
 function showSport() {
     drawScenery(filters.sport);
@@ -286,7 +301,14 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => dash
 refresh(async () => {
     const status = await getJson("/api/garmin/status");
     showStatus(status);
+    arrange(await getJson("/api/layout"));
     tabs = await showNav(byId("sports"), { buttons: true });
+    // Without a choice in the address, the page opens on the first tab.
+    if (!address.has("sport") && !address.has("tab")) {
+        const first = tabs[0];
+        Object.assign(filters, { sport: first ? first.preset ?? first.base : "ALL",
+            tab: first && !first.preset ? String(first.id) : "" });
+    }
     const own = tabs.find(tab => String(tab.id) === filters.tab && !tab.preset);
     if (own) filters.sport = own.base;
     else filters.tab = ""; // the category is gone
