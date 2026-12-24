@@ -23,7 +23,7 @@ function showFigures({ summary, activity }) {
         [alpine ? "skied, without lifts" : "distance", summary.distanceMeters, format.km],
         ["time", activity.durationSeconds, format.time],
         ["climbed", summary.ascentMeters, format.meters],
-        [alpine ? "runs" : "descents", summary.runs, format.count],
+        [(alpine ? "run" : "descent") + (summary.runs === 1 ? "" : "s"), summary.runs, format.count],
         ["top speed", details.maxSpeed, format.speed]
     ]));
     byId("figures").replaceChildren(...toFigures([
