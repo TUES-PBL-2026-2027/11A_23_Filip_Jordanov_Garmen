@@ -19,6 +19,9 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Each user enters their own API key.
 - API keys are encrypted before they are saved in the database.
 - App secrets stay in a local `.env` file, never in the repo.
+- `ENCRYPTION_KEY` in `.env` encrypts the API keys (AES-256-GCM). `start.sh` creates it. Without it, saved keys cannot be read.
+- Passwords are saved only as BCrypt hashes.
+- Before the app runs on the internet, it needs HTTPS and a limit for wrong passwords. Now only this computer can open it.
 
 ## Five weeks
 1. Repo setup and data model
@@ -31,14 +34,25 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Add Strava as a second data source.
 - Add more features.
 
+## Accounts
+- Sign-up has two steps: the Garmin API key, then name, email, and password.
+- Garmin sends the name. It does not send the email, so the user enters it.
+- Each user has one key per service. Garmin works now. Strava needs its own sign-in and a paid subscription.
+- Every read and change checks that the data belongs to the signed-in user.
+- The first account can take over the activities from before accounts existed, if they come from the same Garmin account.
+
+## Own names and gear
+- The user can rename an activity. The name exists only in Kinora, and a sync keeps it.
+- The user adds gear and chooses the kinds of activities for it. Kinora asks about it on each of these activities.
+- Kinora never guesses. Totals count only the activities where the user answered "yes".
+
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
 - The first sync reads the full history. Later syncs read at least the last 30 days.
-- Until sign-in exists, all activities belong to one local user, and the API key is in `.env`.
 
 ## Dashboard
-- Kinora is mostly for skiing. It has three tabs: Skiing, Cycling, and All activities.
-- The title uses the first name from Garmin. Each sync updates it.
+- Kinora is mostly for skiing. It has three tabs with their own landscapes: Skiing, Cycling, and All activities.
+- The title uses the first name from the profile.
 - Alpine distance counts only ski runs. Backcountry distance counts the whole tour.
 - Cycling is one group: road, mountain, enduro, and all other bike types.
 - Two activities on one day are one day. A ski season runs from 1 September to 31 August. The other tabs use calendar years.
