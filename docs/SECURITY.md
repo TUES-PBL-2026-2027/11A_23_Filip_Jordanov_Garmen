@@ -6,6 +6,7 @@ A reading of the sign-in, data access, file upload, and page code. It is not a p
 
 - **A small FIT file could fill the server's memory.** The reader now stops after 500,000 kept values.
 - **No Content-Security-Policy.** The app and nginx now allow only the app's own scripts, and pictures only from the map services.
+- **Three odd requests gave a server error** (an empty tab in the list, a date far outside any calendar). They now get "bad request".
 
 ## Checked, no change
 

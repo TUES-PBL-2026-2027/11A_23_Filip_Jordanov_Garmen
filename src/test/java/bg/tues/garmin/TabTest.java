@@ -1,6 +1,7 @@
 package bg.tues.garmin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -85,6 +86,20 @@ class TabTest {
                 .andExpect(jsonPath("$.order.length()").value(5))
                 .andExpect(jsonPath("$.hidden[0]").value("CHART"));
         anna.change("/api/layout", "{\"order\": [\"SECRET\"]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theInstallFilesNeedNoSignIn() throws Exception {
+        for (String path : List.of("/manifest.json", "/icon.svg", "/icon-180.png", "/icon-192.png", "/icon-512.png")) {
+            web.perform(get(path)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void refusesOddRequestsWithoutAServerError() throws Exception {
+        anna.change("/api/tabs", "[null]").andExpect(status().isBadRequest());
+        anna.read("/api/training?today=%2B999999999-12-31").andExpect(status().isBadRequest());
+        anna.read("/api/training?today=-999999999-01-01").andExpect(status().isBadRequest());
     }
 
     @Test
