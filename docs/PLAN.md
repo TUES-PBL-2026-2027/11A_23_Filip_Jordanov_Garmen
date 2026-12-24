@@ -67,6 +67,14 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Activities that do not count stay in the table, but not in the totals, trophies, and charts.
 - Garmin sends no lift data for bike rides, so a day in a bike park can show too much climbing.
 
+## Containers and delivery
+- The app has three parts: `frontend` (nginx with the pages), `backend` (Java API), and `database` (PostgreSQL). Each one runs in its own container.
+- Only the frontend is open to the computer. It sends `/api` requests to the backend.
+- Sign-ins are in the database, so every copy of the backend knows them.
+- The local Kubernetes cluster runs in kind. It has two copies of the frontend and the backend, and one database.
+- A push to `main` starts the pipeline: test, build and push the images, deploy. The commit is the image tag.
+- See `docs/DEFENCE.md` for the commands and the demo.
+
 ## Garmin access
 - We use the official Garmin Personal API. Each user has one API key.
 - The app exchanges the key for an access token. The token lasts up to 24 hours. There is no refresh token, so the app requests a new one with the key.
