@@ -1,4 +1,4 @@
-# Settings that are not secret. Passwords and keys are in the Secret "kinora-secrets" (see secret.example.yaml).
+# Settings that are not secret. Passwords, keys, and the connection string are in the Secret "kinora-secrets" (see secret.example.yaml).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,5 +6,4 @@ metadata:
 data:
   DB_NAME: garmin
   DB_USER: garmin
-  DB_URL: jdbc:postgresql://database:5432/garmin
   SESSION_COOKIE: KINORA_CLUSTER

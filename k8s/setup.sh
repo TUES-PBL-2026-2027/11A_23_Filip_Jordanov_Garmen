@@ -17,6 +17,8 @@ until kube get --raw /readyz >/dev/null 2>&1; do sleep 1; done
 kube apply -f k8s/namespace.yaml
 
 # The values go from .env to the cluster through a pipe, so they are never on the screen or in another file.
+# The connection string is in the Secret too, as the course requirements ask.
 kube create secret generic kinora-secrets --namespace kinora --dry-run=client -o yaml \
-    --from-env-file=<(grep -E '^(DB_PASSWORD|ENCRYPTION_KEY)=.' .env) | kube apply --server-side -f -
+    --from-env-file=<(grep -E '^(DB_PASSWORD|ENCRYPTION_KEY)=.' .env; echo 'DB_URL=jdbc:postgresql://database:5432/garmin') \
+    | kube apply --server-side -f -
 echo "The cluster is ready."
