@@ -15,6 +15,12 @@ if [ ! -x "$folder/run.sh" ]; then
     rm "$archive"
 fi
 cd "$folder"
+# GitHub removes a runner that did not connect for 14 days. Then it must register again.
+if [ -f .runner ] && names=$(gh api "repos/$repository/actions/runners" --jq '.runners[].name') \
+        && ! grep -qx kinora-local <<<"$names"; then
+    echo "GitHub does not know this runner any more. Registering it again."
+    rm -f .runner .credentials .credentials_rsaparams
+fi
 if [ ! -f .runner ]; then
     # The token works for one hour and only for this registration.
     token=$(gh api -X POST "repos/$repository/actions/runners/registration-token" --jq .token)
