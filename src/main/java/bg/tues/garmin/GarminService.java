@@ -7,12 +7,13 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Supplier;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
@@ -28,71 +29,82 @@ public class GarminService {
     private static final Pattern KEY_FORMAT = Pattern.compile("[A-Za-z0-9._~+/=:-]{1,4096}");
 
     private final GarminClient client;
-    private final ApiKeyFile keyFile;
+    private final AccountRepository accounts;
     private final ActivityRepository repository;
-    private String apiKey;
-    private String token;
+    private final KeyVault vault;
+    /** Access tokens by user id. They work for one day, so they are not saved. */
+    private final Map<Long, String> tokens = new ConcurrentHashMap<>();
 
-    public GarminService(GarminClient client, ApiKeyFile keyFile, ActivityRepository repository,
-            @Value("${garmin.api-key}") String apiKey) {
+    public GarminService(GarminClient client, AccountRepository accounts, ActivityRepository repository, KeyVault vault) {
         this.client = client;
-        this.keyFile = keyFile;
+        this.accounts = accounts;
         this.repository = repository;
-        this.apiKey = apiKey.strip();
+        this.vault = vault;
     }
 
     /** Reads only the database, so it is fast and works without internet. */
-    public synchronized Status status() {
-        return status(apiKey.isEmpty() ? State.NO_KEY : State.READY);
+    public Status status(long userId) {
+        return status(userId, accounts.findGarminKey(userId).isEmpty() ? State.NO_KEY : State.READY);
     }
 
     /** Copies new and changed activities from Garmin to the database. */
-    public synchronized Status sync() {
-        if (apiKey.isEmpty()) {
-            return status(State.NO_KEY);
+    public synchronized Status sync(long userId) {
+        Optional<String> key = accounts.findGarminKey(userId).map(vault::decrypt);
+        if (key.isEmpty()) {
+            return status(userId, State.NO_KEY);
         }
-        return handleErrors(() -> {
+        State state = handleErrors(() -> {
             Instant now = Instant.now();
             LocalDate today = LocalDate.now();
-            Page downloaded = download(firstDay(repository.findLastSync(), today), today);
-            repository.saveSync(downloaded.activities(), now);
-            if (downloaded.ownerName() != null && !downloaded.ownerName().isBlank()) {
-                repository.saveFirstName(downloaded.ownerName().strip().split("\\s+")[0]);
-            }
-            return status(State.READY);
+            LocalDate firstDay = firstDay(repository.findLastSync(userId), today);
+            repository.saveSync(userId, download(userId, key.get(), firstDay, today), now);
         });
+        return status(userId, state);
     }
 
     /** Checks a new key with Garmin, saves it only if Garmin accepts it, and starts a sync. */
-    public synchronized Status changeKey(String newKey) {
+    public synchronized Status changeKey(long userId, String newKey) {
         String key = newKey == null ? "" : newKey.strip();
         if (!KEY_FORMAT.matcher(key).matches()) {
-            return status(State.KEY_REJECTED);
+            return status(userId, State.KEY_REJECTED);
         }
-        return handleErrors(() -> {
-            String newToken = client.requestToken(key);
-            keyFile.save(key);
-            apiKey = key;
-            token = newToken;
-            return sync();
+        State state = handleErrors(() -> {
+            tokens.put(userId, client.requestToken(key));
+            accounts.saveGarminKey(userId, vault.encrypt(key));
         });
+        return state == State.READY ? sync(userId) : status(userId, state);
     }
 
-    private Status status(State state) {
-        return new Status(state, repository.findFirstName().orElse(null), repository.count(),
-                repository.findLastSync().orElse(null));
+    /** Checks the key of a person without an account and reads who it belongs to. */
+    public CheckedKey check(String newKey) {
+        String key = newKey == null ? "" : newKey.strip();
+        if (!KEY_FORMAT.matcher(key).matches()) {
+            return new CheckedKey(State.KEY_REJECTED, null, null, List.of());
+        }
+        AtomicReference<Page> page = new AtomicReference<>();
+        State state = handleErrors(() ->
+                page.set(client.findActivities(client.requestToken(key), FULL_HISTORY, LocalDate.now(), 0, PAGE_SIZE)));
+        return state != State.READY ? new CheckedKey(state, null, null, List.of())
+                : new CheckedKey(state, key, page.get().ownerName(),
+                        page.get().activities().stream().map(Activity::id).filter(Objects::nonNull).toList());
     }
 
-    private Status handleErrors(Supplier<Status> action) {
+    private Status status(long userId, State state) {
+        return new Status(state, accounts.find(userId).firstName(), repository.count(userId),
+                repository.findLastSync(userId).orElse(null));
+    }
+
+    private static State handleErrors(Runnable action) {
         try {
-            return action.get();
+            action.run();
+            return State.READY;
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
-            return status(State.KEY_REJECTED);
+            return State.KEY_REJECTED;
         } catch (HttpClientErrorException.TooManyRequests e) {
-            return status(State.RATE_LIMITED);
+            return State.RATE_LIMITED;
         } catch (RestClientException e) {
             log.warn("Garmin request failed: {}", e.getClass().getSimpleName());
-            return status(State.UNAVAILABLE);
+            return State.UNAVAILABLE;
         }
     }
 
@@ -107,17 +119,15 @@ public class GarminService {
     }
 
     /** Reads page after page until a page has nothing new. */
-    private Page download(LocalDate from, LocalDate to) {
+    private List<Activity> download(long userId, String key, LocalDate from, LocalDate to) {
         Map<String, Activity> found = new LinkedHashMap<>();
         int received = 0;
-        String ownerName = null;
         boolean foundNew = true;
         while (foundNew) {
-            Page page = requestPage(from, to, received);
-            received += page.activities().size();
-            ownerName = page.ownerName() == null ? ownerName : page.ownerName();
+            List<Activity> page = requestPage(userId, key, from, to, received);
+            received += page.size();
             foundNew = false;
-            for (Activity activity : page.activities()) {
+            for (Activity activity : page) {
                 if (activity.isComplete() && found.putIfAbsent(activity.id(), activity) == null) {
                     foundNew = true;
                 }
@@ -126,19 +136,25 @@ public class GarminService {
         if (found.isEmpty() && received > 0) {
             throw new RestClientException("Garmin sent activities without the needed values");
         }
-        return new Page(List.copyOf(found.values()), ownerName);
+        return List.copyOf(found.values());
     }
 
-    private Page requestPage(LocalDate from, LocalDate to, int start) {
+    private List<Activity> requestPage(long userId, String key, LocalDate from, LocalDate to, int start) {
+        String token = tokens.get(userId);
         if (token != null) {
             try {
-                return client.findActivities(token, from, to, start, PAGE_SIZE);
+                return client.findActivities(token, from, to, start, PAGE_SIZE).activities();
             } catch (HttpClientErrorException.Unauthorized e) {
                 log.info("The Garmin access token expired. Requesting a new one.");
             }
         }
-        token = client.requestToken(apiKey);
-        return client.findActivities(token, from, to, start, PAGE_SIZE);
+        String newToken = client.requestToken(key);
+        tokens.put(userId, newToken);
+        return client.findActivities(newToken, from, to, start, PAGE_SIZE).activities();
+    }
+
+    /** @param key the clean key, or null when Garmin did not accept it */
+    public record CheckedKey(State state, String key, String ownerName, List<String> recentActivityIds) {
     }
 
     public enum State { NO_KEY, READY, KEY_REJECTED, RATE_LIMITED, UNAVAILABLE }

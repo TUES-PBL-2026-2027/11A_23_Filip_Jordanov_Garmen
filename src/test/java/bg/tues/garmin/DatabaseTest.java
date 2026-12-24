@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import bg.tues.garmin.Activity.Details;
 import bg.tues.garmin.Activity.Split;
+import bg.tues.garmin.GearService.Question;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -21,7 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Starts the app against a temporary PostgreSQL database. Needs Docker. */
-@SpringBootTest
+@SpringBootTest(properties = "kinora.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 @Testcontainers
 class DatabaseTest {
 
@@ -41,22 +42,32 @@ class DatabaseTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    AccountRepository accounts;
+
+    @Autowired
+    GearService gear;
+
+    private long user;
+
     @BeforeEach
-    void deleteUsers() {
+    void createUser() {
         jdbc.update("DELETE FROM users");
+        user = newUser("test@example.com");
     }
 
     @Test
     void createsTablesOnStart() {
         assertThat(repository.findTables())
-                .containsExactly("activities", "activity_splits", "daily_health", "data_connections", "users");
+                .containsExactly("activities", "activity_gear", "activity_splits", "daily_health", "data_connections",
+                        "gear", "users");
     }
 
     @Test
     void hasNoActivitiesBeforeTheFirstSync() {
-        assertThat(activities.findAll()).isEmpty();
-        assertThat(activities.count()).isZero();
-        assertThat(activities.findLastSync()).isEmpty();
+        assertThat(activities.findAll(user)).isEmpty();
+        assertThat(activities.count(user)).isZero();
+        assertThat(activities.findLastSync(user)).isEmpty();
     }
 
     @Test
@@ -66,71 +77,119 @@ class DatabaseTest {
                 new Details("Borovets", 2000.0, 1500.0, 900.0, 1300.0, 2300.0, 3.2, 23.5, 10.0, 114.5,
                         List.of(1.0, 2.0, 3.0, 4.0, 5.0)),
                 List.of(new Split("SKI_LIFT_SPLIT", 11, 600.0, 2000.0, 880.0, 5.0, 5.5),
-                        new Split("SKI_RUN_SPLIT", 11, 1200.0, 3000.5, 2.0, 895.0, 23.5)), null);
-        activities.saveSync(List.of(activity("1", "Walk", MONDAY), full), TUESDAY);
+                        new Split("SKI_RUN_SPLIT", 11, 1200.0, 3000.5, 2.0, 895.0, 23.5)), null, null);
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY), full), TUESDAY);
 
-        assertThat(activities.findAll()).containsExactly(full, activity("1", "Walk", MONDAY));
-        assertThat(activities.count()).isEqualTo(2);
-        assertThat(activities.findLastSync()).contains(TUESDAY);
+        assertThat(activities.findAll(user)).containsExactly(full, activity("1", "Walk", MONDAY));
+        assertThat(activities.count(user)).isEqualTo(2);
+        assertThat(activities.findLastSync(user)).contains(TUESDAY);
     }
 
     @Test
     void updatesKnownActivityWithoutCopies() {
-        activities.saveSync(List.of(activity("1", "Walk", MONDAY)), MONDAY);
-        activities.saveSync(List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        activities.saveSync(user, List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
 
-        assertThat(activities.findAll()).containsExactly(activity("1", "Long walk", MONDAY));
+        assertThat(activities.findAll(user)).containsExactly(activity("1", "Long walk", MONDAY));
     }
 
     @Test
     void replacesOldSplits() {
         var ski = new Split("SKI_RUN_SPLIT", 11, null, null, null, null, null);
-        activities.saveSync(List.of(withSplits(ski, new Split("SKI_LIFT_SPLIT", 11, null, null, null, null, null))), MONDAY);
-        activities.saveSync(List.of(withSplits(ski)), TUESDAY);
+        activities.saveSync(user, List.of(withSplits(ski, new Split("SKI_LIFT_SPLIT", 11, null, null, null, null, null))), MONDAY);
+        activities.saveSync(user, List.of(withSplits(ski)), TUESDAY);
 
-        assertThat(activities.findAll()).singleElement()
+        assertThat(activities.findAll(user)).singleElement()
                 .satisfies(activity -> assertThat(activity.splits()).containsExactly(ski));
     }
 
     @Test
     void syncKeepsTheDayChoice() {
-        activities.saveSync(List.of(activity("1", "Walk", MONDAY)), MONDAY);
-        assertThat(activities.saveDayChoice("1", false)).isTrue();
-        activities.saveSync(List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
-        assertThat(activities.findAll()).singleElement().extracting(Activity::dayChoice).isEqualTo(false);
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        assertThat(activities.saveDayChoice(user, "1", false)).isTrue();
+        activities.saveSync(user, List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
+        assertThat(activities.findAll(user)).singleElement().extracting(Activity::dayChoice).isEqualTo(false);
 
-        assertThat(activities.saveDayChoice("1", null)).isTrue();
-        assertThat(activities.findAll()).singleElement().extracting(Activity::dayChoice).isNull();
-        assertThat(activities.saveDayChoice("unknown", true)).isFalse();
+        assertThat(activities.saveDayChoice(user, "1", null)).isTrue();
+        assertThat(activities.findAll(user)).singleElement().extracting(Activity::dayChoice).isNull();
+        assertThat(activities.saveDayChoice(user, "unknown", true)).isFalse();
     }
 
     @Test
-    void savesFirstName() {
-        assertThat(activities.findFirstName()).isEmpty();
-        activities.saveSync(List.of(), MONDAY);
-        activities.saveFirstName("Test");
-        assertThat(activities.findFirstName()).contains("Test");
+    void ownNameSurvivesSyncAndCanBeRemoved() {
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        assertThat(activities.saveOwnName(user, "1", "Race day")).isTrue();
+        activities.saveSync(user, List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
+        assertThat(activities.findAll(user).getFirst().displayName()).isEqualTo("Race day");
+
+        activities.saveOwnName(user, "1", null);
+        assertThat(activities.findAll(user).getFirst().displayName()).isEqualTo("Long walk");
+    }
+
+    @Test
+    void usersCannotSeeOrChangeOtherData() {
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        gear.save(user, null, "Boots", List.of(Category.OTHER));
+        long boots = gear.totals(user).getFirst().gear().id();
+        long stranger = newUser("stranger@example.com");
+
+        assertThat(activities.findAll(stranger)).isEmpty();
+        assertThat(activities.count(stranger)).isZero();
+        assertThat(activities.saveDayChoice(stranger, "1", true)).isFalse();
+        assertThat(activities.saveOwnName(stranger, "1", "Stolen")).isFalse();
+        assertThat(gear.totals(stranger)).isEmpty();
+        assertThat(gear.save(stranger, boots, "Stolen", List.of(Category.OTHER))).isFalse();
+        assertThat(gear.answer(stranger, "1", boots, true)).isFalse();
+        assertThat(gear.delete(stranger, boots)).isFalse();
+        assertThat(activities.findAll(user)).containsExactly(activity("1", "Walk", MONDAY));
+    }
+
+    @Test
+    void countsGearOnlyAfterTheUserConfirms() {
+        activities.saveSync(user, List.of(activity("1", "Walk", MONDAY), activity("2", "Walk", TUESDAY)), TUESDAY);
+        gear.save(user, null, "Boots", List.of(Category.OTHER));
+        gear.save(user, null, "Skis", List.of(Category.ALPINE));
+        long boots = gear.totals(user).getFirst().gear().id();
+
+        assertThat(gear.questions(user, activity("1", "Walk", MONDAY))).containsExactly(new Question(boots, "Boots", null));
+        assertThat(gear.totals(user).getFirst().days()).isZero();
+
+        gear.answer(user, "1", boots, true);
+        gear.answer(user, "2", boots, false);
+        assertThat(gear.totals(user).getFirst().days()).isEqualTo(1);
+        assertThat(gear.totals(user).getFirst().seconds()).isEqualTo(600);
+
+        gear.answer(user, "1", boots, null);
+        assertThat(gear.totals(user).getFirst().days()).isZero();
+        assertThat(gear.save(user, null, " ", List.of(Category.ALPINE))).isFalse();
+        assertThat(gear.save(user, null, "No sport", List.of())).isFalse();
+    }
+
+    private long newUser(String email) {
+        long id = accounts.create(email, "Test", "hash");
+        accounts.saveGarminKey(id, new byte[] {1});
+        return id;
     }
 
     private static Activity withSplits(Split... splits) {
         return new Activity("1", "Ski", "resort_skiing", MONDAY, local(MONDAY), 600.0, null, null, null, null, null,
-                Details.EMPTY, List.of(splits), null);
+                Details.EMPTY, List.of(splits), null, null);
     }
 
     @Test
     void savesNothingWhenOneActivityFails() {
         var broken = new Activity("2", "Broken", "running", MONDAY, local(MONDAY), -5.0, null, null, null, null, null,
-                Details.EMPTY, List.of(), null);
+                Details.EMPTY, List.of(), null, null);
 
-        assertThatThrownBy(() -> activities.saveSync(List.of(activity("1", "Walk", MONDAY), broken), MONDAY))
+        assertThatThrownBy(() -> activities.saveSync(user, List.of(activity("1", "Walk", MONDAY), broken), MONDAY))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(activities.count()).isZero();
-        assertThat(activities.findLastSync()).isEmpty();
+        assertThat(activities.count(user)).isZero();
+        assertThat(activities.findLastSync(user)).isEmpty();
     }
 
     private static Activity activity(String id, String name, Instant startedAt) {
         return new Activity(id, name, "walking", startedAt, local(startedAt), 600.0, null, null, null, null, null,
-                Details.EMPTY, List.of(), null);
+                Details.EMPTY, List.of(), null, null);
     }
 
     private static LocalDateTime local(Instant time) {

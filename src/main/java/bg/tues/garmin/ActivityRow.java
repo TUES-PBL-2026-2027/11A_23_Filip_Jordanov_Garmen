@@ -24,7 +24,7 @@ public record ActivityRow(
         return new ActivityRow(
                 activity.id(),
                 activity.startedLocal(),
-                activity.name(),
+                activity.displayName(),
                 activity.type(),
                 activity.category(),
                 activity.ownDistanceMeters(),

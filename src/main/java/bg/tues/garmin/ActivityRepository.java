@@ -21,15 +21,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Saves and reads activities. Until sign-in exists, they all belong to one local user. */
+/** Saves and reads activities. Every method needs the id of the user who owns them. */
 @Repository
 public class ActivityRepository {
 
-    private static final String LOCAL_USER = "local@localhost";
-    private static final String LOCAL_CONNECTION = """
-            SELECT c.id FROM data_connections c JOIN users u ON u.id = c.user_id
-            WHERE u.email = 'local@localhost' AND c.source = 'GARMIN'
-            """;
+    private static final String OF_USER =
+            " connection_id IN (SELECT id FROM data_connections WHERE user_id = :user) ";
 
     /** The columns that a sync writes. Each one has a value with the same name in {@link #values}. */
     private static final List<String> COLUMNS = List.of(
@@ -69,8 +66,9 @@ public class ActivityRepository {
 
     /** Adds new activities, updates known ones, and remembers the sync time. All or nothing. */
     @Transactional
-    public void saveSync(List<Activity> activities, Instant syncedAt) {
-        long connectionId = createLocalConnection();
+    public void saveSync(long userId, List<Activity> activities, Instant syncedAt) {
+        long connectionId = jdbc.queryForObject(
+                "SELECT id FROM data_connections WHERE user_id = ? AND source = 'GARMIN'", Long.class, userId);
         var rows = new ArrayList<MapSqlParameterSource>();
         var splits = new ArrayList<MapSqlParameterSource>();
         for (Activity activity : activities) {
@@ -86,54 +84,42 @@ public class ActivityRepository {
     }
 
     /** Reads all activities, newest first. */
-    public List<Activity> findAll() {
+    public List<Activity> findAll(long userId) {
+        var user = new MapSqlParameterSource("user", userId);
         Map<Long, List<Split>> splits = new HashMap<>();
-        jdbc.query("SELECT s.* FROM activity_splits s JOIN activities a ON a.id = s.activity_id"
-                + " WHERE a.connection_id = (" + LOCAL_CONNECTION + ") ORDER BY s.split_type",
+        named.query("SELECT s.* FROM activity_splits s JOIN activities a ON a.id = s.activity_id WHERE a."
+                + OF_USER.strip() + " ORDER BY s.split_type", user,
                 row -> {
                     splits.computeIfAbsent(row.getLong("activity_id"), id -> new ArrayList<>()).add(toSplit(row));
                 });
-        return jdbc.query("SELECT * FROM activities WHERE connection_id = (" + LOCAL_CONNECTION
-                + ") ORDER BY started_at DESC, id DESC",
+        return named.query("SELECT * FROM activities WHERE" + OF_USER + "ORDER BY started_at DESC, id DESC", user,
                 (row, number) -> toActivity(row, splits.getOrDefault(row.getLong("id"), List.of())));
     }
 
-    public int count() {
-        return jdbc.queryForObject("SELECT count(*) FROM activities WHERE connection_id = ("
-                + LOCAL_CONNECTION + ")", Integer.class);
+    public int count(long userId) {
+        return named.queryForObject("SELECT count(*) FROM activities WHERE" + OF_USER,
+                new MapSqlParameterSource("user", userId), Integer.class);
     }
 
-    public Optional<Instant> findLastSync() {
-        return jdbc.query("SELECT last_synced_at FROM data_connections WHERE last_synced_at IS NOT NULL AND id = ("
-                + LOCAL_CONNECTION + ")", (row, number) -> instant(row, "last_synced_at")).stream().findFirst();
+    public Optional<Instant> findLastSync(long userId) {
+        return jdbc.query("SELECT last_synced_at FROM data_connections WHERE last_synced_at IS NOT NULL"
+                + " AND source = 'GARMIN' AND user_id = ?",
+                (row, number) -> instant(row, "last_synced_at"), userId).stream().findFirst();
     }
 
-    /** Saves the user's own choice. Returns false when the activity does not exist. */
-    public boolean saveDayChoice(String activityId, Boolean choice) {
-        return named.update("UPDATE activities SET counts_as_day = :choice::boolean WHERE external_id = :id"
-                + " AND connection_id = (" + LOCAL_CONNECTION + ")",
-                new MapSqlParameterSource("id", activityId).addValue("choice", choice)) > 0;
+    /** Saves the user's own choice. Returns false when the user has no such activity. */
+    public boolean saveDayChoice(long userId, String activityId, Boolean choice) {
+        return update("counts_as_day = :value::boolean", userId, activityId, choice);
     }
 
-    public void saveFirstName(String firstName) {
-        jdbc.update("UPDATE users SET first_name = ? WHERE email = ?", firstName, LOCAL_USER);
+    /** @param name null brings back the name from Garmin */
+    public boolean saveOwnName(long userId, String activityId, String name) {
+        return update("own_name = :value::text", userId, activityId, name);
     }
 
-    public Optional<String> findFirstName() {
-        return jdbc.queryForList("SELECT first_name FROM users WHERE first_name IS NOT NULL AND email = ?",
-                String.class, LOCAL_USER).stream().findFirst();
-    }
-
-    private long createLocalConnection() {
-        // "!" is not a valid password hash, so nobody can sign in as this user.
-        jdbc.update("INSERT INTO users (email, password_hash) VALUES (?, '!') ON CONFLICT (lower(email)) DO NOTHING",
-                LOCAL_USER);
-        jdbc.update("""
-                INSERT INTO data_connections (user_id, source)
-                SELECT id, 'GARMIN' FROM users WHERE email = ?
-                ON CONFLICT (user_id, source) DO NOTHING
-                """, LOCAL_USER);
-        return jdbc.queryForObject(LOCAL_CONNECTION, Long.class);
+    private boolean update(String change, long userId, String activityId, Object value) {
+        return named.update("UPDATE activities SET " + change + " WHERE external_id = :id AND" + OF_USER,
+                new MapSqlParameterSource("id", activityId).addValue("user", userId).addValue("value", value)) > 0;
     }
 
     private static MapSqlParameterSource key(long connectionId, Activity activity) {
@@ -199,7 +185,8 @@ public class ActivityRepository {
                 number(row, "max_heart_rate"),
                 toDetails(row),
                 splits,
-                row.getObject("counts_as_day", Boolean.class));
+                row.getObject("counts_as_day", Boolean.class),
+                row.getString("own_name"));
     }
 
     private static Details toDetails(ResultSet row) throws SQLException {

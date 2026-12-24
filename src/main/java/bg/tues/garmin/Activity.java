@@ -10,6 +10,7 @@ import java.util.Optional;
  * One Garmin activity. A value is null when Garmin does not send it.
  *
  * @param dayChoice the user's own choice whether this is a real day, or null if the app decides
+ * @param ownName the name that the user gave it in Kinora, or null
  */
 public record Activity(
         String id,
@@ -25,7 +26,8 @@ public record Activity(
         Double maxHeartRate,
         Details details,
         List<Split> splits,
-        Boolean dayChoice) {
+        Boolean dayChoice,
+        String ownName) {
 
     /** The database needs these values for every activity. */
     public boolean isComplete() {
@@ -59,6 +61,11 @@ public record Activity(
     /** Lift rides are not climbing, so an alpine day has no value. */
     public Double ownAscentMeters() {
         return category() == Category.ALPINE ? null : elevationGainMeters;
+    }
+
+    /** The user's own name wins over the name from Garmin. */
+    public String displayName() {
+        return ownName != null ? ownName : name;
     }
 
     /** Skied down on an alpine day, climbed on all others. */

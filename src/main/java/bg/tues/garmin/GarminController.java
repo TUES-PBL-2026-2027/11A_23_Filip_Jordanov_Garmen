@@ -1,6 +1,7 @@
 package bg.tues.garmin;
 
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -17,19 +18,18 @@ public class GarminController {
     }
 
     @GetMapping("/api/garmin/status")
-    public GarminService.Status status() {
-        return service.status();
+    public GarminService.Status status(@AuthenticationPrincipal SignedInUser user) {
+        return service.status(user.id());
     }
 
     @PostMapping(path = "/api/garmin/sync", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public GarminService.Status sync() {
-        return service.sync();
+    public GarminService.Status sync(@AuthenticationPrincipal SignedInUser user) {
+        return service.sync(user.id());
     }
 
-    /** Accepts only JSON, so a form on another website cannot send a key here. */
     @PutMapping(path = "/api/garmin/key", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public GarminService.Status saveKey(@RequestBody KeyRequest request) {
-        return service.changeKey(request.key());
+    public GarminService.Status saveKey(@AuthenticationPrincipal SignedInUser user, @RequestBody KeyRequest request) {
+        return service.changeKey(user.id(), request.key());
     }
 
     public record KeyRequest(String key) {

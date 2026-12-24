@@ -105,6 +105,7 @@ public class GarminClient {
                 number(item.path("maxHR")),
                 toDetails(item),
                 toSplits(item.path("splitSummaries")),
+                null,
                 null);
     }
 

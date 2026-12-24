@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -22,18 +23,19 @@ public class DashboardController {
     }
 
     @GetMapping("/api/dashboard")
-    public Dashboard dashboard(@RequestParam Sport sport, @RequestParam(required = false) Integer period) {
-        return service.dashboard(sport, period);
+    public Dashboard dashboard(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport, @RequestParam(required = false) Integer period) {
+        return service.dashboard(user.id(), sport, period);
     }
 
     @GetMapping("/api/timeline")
-    public Timeline timeline(@RequestParam Sport sport, @RequestParam(required = false) Integer period,
-            @RequestParam(required = false) Timeline.Step step) {
-        return service.timeline(sport, period, step);
+    public Timeline timeline(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
+            @RequestParam(required = false) Integer period, @RequestParam(required = false) Timeline.Step step) {
+        return service.timeline(user.id(), sport, period, step);
     }
 
     @GetMapping("/api/activities")
     public List<ActivityRow> activities(
+            @AuthenticationPrincipal SignedInUser user,
             @RequestParam Sport sport,
             @RequestParam(required = false) Integer period,
             @RequestParam(defaultValue = "") Set<Category> category,
@@ -41,17 +43,29 @@ public class DashboardController {
             @RequestParam(defaultValue = "false") boolean countedOnly,
             @RequestParam(defaultValue = "DATE") ActivityRow.Sort sort,
             @RequestParam(defaultValue = "true") boolean descending) {
-        return service.activities(sport, period, category, search, countedOnly, sort, descending);
+        return service.activities(user.id(), sport, period, category, search, countedOnly, sort, descending);
     }
 
     @GetMapping("/api/activities/{id}")
-    public ResponseEntity<ActivityPage> activity(@PathVariable String id) {
-        return ResponseEntity.of(service.activity(id));
+    public ResponseEntity<ActivityPage> activity(@AuthenticationPrincipal SignedInUser user, @PathVariable String id,
+            @RequestParam(defaultValue = "ALL") Sport sport) {
+        return ResponseEntity.of(service.activity(user.id(), id, sport));
     }
 
     @PutMapping(path = "/api/activities/{id}/day", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ActivityPage> chooseDay(@PathVariable String id, @RequestBody DayChoice choice) {
-        return ResponseEntity.of(service.chooseDay(id, choice.counts()));
+    public ResponseEntity<ActivityPage> chooseDay(@AuthenticationPrincipal SignedInUser user, @PathVariable String id,
+            @RequestBody DayChoice choice) {
+        return ResponseEntity.of(service.chooseDay(user.id(), id, choice.counts()));
+    }
+
+    @PutMapping(path = "/api/activities/{id}/name", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ActivityPage> rename(@AuthenticationPrincipal SignedInUser user, @PathVariable String id,
+            @RequestBody OwnName body) {
+        return ResponseEntity.of(service.rename(user.id(), id, body.name()));
+    }
+
+    /** @param name an empty name brings back the name from Garmin */
+    public record OwnName(String name) {
     }
 
     /** @param counts null lets the app decide */
