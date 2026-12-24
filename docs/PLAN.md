@@ -33,8 +33,14 @@ A web app that shows a user's Garmin data in personal dashboards.
 
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
-- The first sync reads one year. Later syncs read at least the last 30 days.
+- The first sync reads the full history. Later syncs read at least the last 30 days.
 - Until sign-in exists, all activities belong to one local user, and the API key is in `.env`.
+
+## Ski dashboard
+- Kinora is mostly for skiing. The top of the page shows ski days, alpine totals, and backcountry totals.
+- Alpine distance counts only ski runs. Backcountry distance counts the whole tour.
+- Two activities on one day are one day. A ski season runs from 1 September to 31 August.
+- Java calculates all numbers. Chart.js only draws them.
 
 ## Garmin access
 - We use the official Garmin Personal API. Each user has one API key.
