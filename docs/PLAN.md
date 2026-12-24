@@ -50,6 +50,10 @@ A web app that shows a user's Garmin data in personal dashboards.
 - After a move to a new address, users sign in with the password once and add the device again.
 - Each copy of the app on this computer has its own cookie name (`SESSION_COOKIE`), because browsers share cookies between ports.
 
+## Remember me
+- With "Remember me", a sign-in lasts until the user does not open Kinora for 30 days.
+- Without it, the sign-in ends when the browser closes, or after 2 hours without use. This is for shared computers.
+
 ## Own names and gear
 - The user can rename an activity. The name exists only in Kinora, and a sync keeps it.
 - The user adds gear and chooses the kinds of activities for it. Kinora asks about it on each of these activities.

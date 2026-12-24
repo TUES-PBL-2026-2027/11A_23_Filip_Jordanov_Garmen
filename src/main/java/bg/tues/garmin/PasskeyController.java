@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Passkeys have two steps: the page gets options, then it sends the answer of the device. */
@@ -76,11 +77,11 @@ public class PasskeyController {
 
     @PostMapping("/api/signin/passkey")
     public ResponseEntity<Void> finishSignIn(@RequestBody PublicKeyCredential<AuthenticatorAssertionResponse> answer,
-            HttpServletRequest request, HttpServletResponse response) {
+            @RequestParam(defaultValue = "false") boolean remember, HttpServletRequest request, HttpServletResponse response) {
         if (takeOnce(request.getSession(), SIGN_IN) instanceof PublicKeyCredentialRequestOptions options) {
             var account = service.finishSignIn(options, answer);
             if (account.isPresent()) {
-                signIns.start(account.get().id(), request, response);
+                signIns.start(account.get().id(), remember, request, response);
                 return ResponseEntity.noContent().build();
             }
         }

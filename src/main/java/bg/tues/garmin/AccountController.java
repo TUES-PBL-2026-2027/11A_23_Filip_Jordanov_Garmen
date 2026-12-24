@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Sign-up has two steps: first the API key, then the email and the password. */
@@ -83,17 +84,18 @@ public class AccountController {
         SignUp result = service.finishSignUp(newUser, body.email(), body.firstName(), body.password());
         if (result.userId() != null) {
             request.getSession().removeAttribute(NEW_USER);
-            signIns.start(result.userId(), request, response);
+            signIns.start(result.userId(), true, request, response);
         }
         return ResponseEntity.ok(new Result(result.problem()));
     }
 
     @PostMapping("/api/signin")
-    public ResponseEntity<Void> signIn(@RequestBody SignInRequest body, HttpServletRequest request,
+    public ResponseEntity<Void> signIn(@RequestBody SignInRequest body,
+            @RequestParam(defaultValue = "false") boolean remember, HttpServletRequest request,
             HttpServletResponse response) {
         return service.signIn(body.email(), body.password())
                 .map(account -> {
-                    signIns.start(account.id(), request, response);
+                    signIns.start(account.id(), remember, request, response);
                     return ResponseEntity.noContent().<Void>build();
                 })
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());

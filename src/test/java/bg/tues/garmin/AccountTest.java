@@ -108,6 +108,26 @@ class AccountTest {
     }
 
     @Test
+    void remembersOnlyWhenTheUserWantsIt() throws Exception {
+        signUp("{\"key\": \"my-key\"}");
+        String signIn = "{\"email\": \"test@example.com\", \"password\": \"long enough\"}";
+
+        checkSignIn("/api/signin?remember=true", signIn, 30 * 24 * 3600, true);
+        checkSignIn("/api/signin?remember=false", signIn, 2 * 3600, false);
+        checkSignIn("/api/signin", signIn, 2 * 3600, false);
+    }
+
+    /** The server and the browser must both remember. A cookie without an age ends with the browser. */
+    private void checkSignIn(String path, String signIn, int seconds, boolean cookieStays) throws Exception {
+        jdbc.update("DELETE FROM spring_session");
+        var cookie = new Browser(web).send(path, signIn).andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie("SESSION");
+        assertThat(cookie.getMaxAge() > 0).isEqualTo(cookieStays);
+        assertThat(jdbc.queryForObject("SELECT max_inactive_interval FROM spring_session", Integer.class))
+                .isEqualTo(seconds);
+    }
+
+    @Test
     void signInGetsNewSessionId() throws Exception {
         signUp("{\"key\": \"my-key\"}");
         var browser = new Browser(web);

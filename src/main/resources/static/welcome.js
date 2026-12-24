@@ -51,7 +51,7 @@ byId("signin").addEventListener("submit", event => {
     event.preventDefault();
     submit(event.target, async values => {
         try {
-            await send("/api/signin", "POST", values);
+            await send(`/api/signin?remember=${byId("remember").checked}`, "POST", values);
             location.replace("./");
         } catch (error) {
             if (error.status === 401) return "The email or the password is wrong.";
@@ -62,7 +62,7 @@ byId("signin").addEventListener("submit", event => {
 
 byId("passkey").addEventListener("click", () => submit(byId("signin"), async () => {
     try {
-        await signInWithPasskey();
+        await signInWithPasskey(byId("remember").checked);
         location.replace("./");
     } catch (error) {
         const problem = error.status === 401 ? "Kinora does not know this passkey. Use your password." : passkeyProblem(error);

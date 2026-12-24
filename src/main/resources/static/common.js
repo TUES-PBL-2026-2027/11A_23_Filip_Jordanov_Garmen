@@ -33,10 +33,10 @@ async function addPasskey() {
     await send("/api/passkeys", "POST", await navigator.credentials.create({ publicKey }));
 }
 
-async function signInWithPasskey() {
+async function signInWithPasskey(remember) {
     const options = await send("/api/signin/passkey/options", "POST");
     const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
-    await send("/api/signin/passkey", "POST", await navigator.credentials.get({ publicKey }));
+    await send(`/api/signin/passkey?remember=${remember}`, "POST", await navigator.credentials.get({ publicKey }));
 }
 
 /** The text for a problem that the user can understand, or nothing. */
