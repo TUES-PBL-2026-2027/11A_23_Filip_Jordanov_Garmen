@@ -42,10 +42,10 @@ public class CardController {
         return answer(service.create(user.id(), card));
     }
 
-    @PostMapping("/api/cards/examples")
+    @PostMapping("/api/cards/templates/{template}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void addExamples(@AuthenticationPrincipal SignedInUser user) {
-        service.addExamples(user.id());
+    public void addTemplate(@AuthenticationPrincipal SignedInUser user, @PathVariable CardService.Template template) {
+        service.addTemplate(user.id(), template);
     }
 
     @PutMapping("/api/cards/{id}")

@@ -99,12 +99,19 @@ class CardViewTest {
         assertThat(Card.fits(Kind.CHART, Group.ALL, Measure.TOP_SPEED)).isFalse();
         assertThat(Card.fits(Kind.NUMBER, Group.WATER, Measure.CLIMB)).isFalse();
         assertThat(Card.fits(Kind.NUMBER, Group.CYCLING, Measure.RUNS)).isFalse();
-        assertThat(CardService.choices().values()).allSatisfy(groups ->
-                assertThat(groups.values()).allSatisfy(measures -> assertThat(measures).isNotEmpty()));
+        CardService.choices().forEach((kind, groups) -> groups.forEach((group, measures) ->
+                assertThat(measures.isEmpty()).isEqualTo(kind.isTraining() && group != Group.ALL)));
     }
 
     private List<String> winners(Group group, Measure measure) {
         return view(Kind.TOP, group, measure, Period.ALL).best().stream().map(Winner::activityId).toList();
+    }
+
+    @Test
+    void showsTheNewestActivityAndTheLastSevenDays() {
+        assertThat(view(Kind.LAST, Group.SKIING, Measure.TIME, Period.ALL).last().id()).isEqualTo("resort");
+        assertThat(view(Kind.CHART, Group.ALL, Measure.CLIMB, Period.LAST_7_DAYS).bars()).hasSize(7);
+        assertThat(view(Kind.ZONES, Group.ALL, Measure.TIME, Period.ALL).bars()).hasSize(5);
     }
 
     private CardView view(Kind kind, Group group, Measure measure, Period period) {

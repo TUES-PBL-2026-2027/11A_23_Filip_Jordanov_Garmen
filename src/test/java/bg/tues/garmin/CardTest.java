@@ -72,14 +72,26 @@ class CardTest {
 
     @Test
     void keepsTheNewOrder() throws Exception {
-        anna.send("/api/cards/examples", "").andExpect(status().isNoContent());
-        anna.send("/api/cards/examples", "");
+        anna.send("/api/cards/templates/START", "").andExpect(status().isNoContent());
         List<Long> before = ids();
         assertThat(before).hasSize(5);
 
         anna.change("/api/cards/order", before.reversed().toString()).andExpect(status().isNoContent());
 
         assertThat(ids()).isEqualTo(before.reversed());
+    }
+
+    @Test
+    void addsReadySetsAndKeepsTheSize() throws Exception {
+        anna.send("/api/cards/templates/TRAINING", "").andExpect(status().isNoContent());
+        anna.read(CARDS).andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].card.kind").value("WEEK"))
+                .andExpect(jsonPath("$[0].card.size").value("MEDIUM"));
+
+        anna.change("/api/cards/" + ids().getFirst(),
+                CLIMB.replace("}", ", \"size\": \"LARGE\", \"look\": \"LINE\"}")).andExpect(status().isNoContent());
+        anna.read(CARDS).andExpect(jsonPath("$[0].card.size").value("LARGE"))
+                .andExpect(jsonPath("$[0].card.look").value("LINE"));
     }
 
     @Test

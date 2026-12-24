@@ -101,7 +101,7 @@ const format = {
 };
 
 /** Formats a value by the unit that Java sends. */
-const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time };
+const units = { COUNT: format.count, METERS: format.meters, DISTANCE: format.km, SPEED: format.speed, TIME: format.time, HEART_RATE: format.heartRate };
 
 /** The link remembers the tab, the season, and the source, for the previous, next, and back links. */
 const activityUrl = (id, { sport, period, source } = {}) =>

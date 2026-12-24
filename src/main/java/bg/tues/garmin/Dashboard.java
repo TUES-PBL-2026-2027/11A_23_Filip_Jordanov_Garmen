@@ -17,7 +17,7 @@ public record Dashboard(
         List<TrophyCase> trophies,
         List<TypeTime> timePerType) {
 
-    public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME }
+    public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME, HEART_RATE }
 
     /** One choice in the source menu, with the activities of this tab. */
     public record SourceCount(Source source, int activities) {

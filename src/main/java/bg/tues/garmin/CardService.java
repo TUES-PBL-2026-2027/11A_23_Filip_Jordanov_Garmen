@@ -4,6 +4,7 @@ import bg.tues.garmin.Card.Group;
 import bg.tues.garmin.Card.Kind;
 import bg.tues.garmin.Card.Measure;
 import bg.tues.garmin.Card.Period;
+import bg.tues.garmin.Card.Size;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -19,12 +20,34 @@ public class CardService {
 
     static final int MOST_CARDS = 30;
 
-    private static final List<Card> EXAMPLES = List.of(
-            new Card(Kind.NUMBER, Group.SKIING, Measure.DAYS, Period.CURRENT),
-            new Card(Kind.CHART, Group.ALL, Measure.TIME, Period.CURRENT),
-            new Card(Kind.TOP, Group.BACKCOUNTRY, Measure.CLIMB, Period.ALL),
-            new Card(Kind.TOP, Group.CYCLING, Measure.DISTANCE, Period.ALL),
-            new Card(Kind.NUMBER, Group.ALL, Measure.HIGHEST_POINT, Period.ALL));
+    /** Ready sets of cards. The user can change every card of them. */
+    public enum Template { START, TRAINING, SKI }
+
+    private static final Map<Template, List<Card>> TEMPLATES = Map.of(
+            Template.START, List.of(
+                    card(Kind.NUMBER, Group.SKIING, Measure.DAYS, Period.CURRENT, Size.SMALL),
+                    card(Kind.CHART, Group.ALL, Measure.TIME, Period.CURRENT, Size.MEDIUM),
+                    card(Kind.TOP, Group.BACKCOUNTRY, Measure.CLIMB, Period.ALL, Size.SMALL),
+                    card(Kind.TOP, Group.CYCLING, Measure.DISTANCE, Period.ALL, Size.SMALL),
+                    card(Kind.NUMBER, Group.ALL, Measure.HIGHEST_POINT, Period.ALL, Size.SMALL)),
+            Template.TRAINING, List.of(
+                    card(Kind.WEEK, Group.ALL, Measure.TIME, Period.CURRENT, Size.MEDIUM),
+                    card(Kind.GOAL, Group.ALL, Measure.TIME, Period.CURRENT, Size.SMALL),
+                    card(Kind.PLAN, Group.ALL, Measure.TIME, Period.CURRENT, Size.SMALL),
+                    card(Kind.CHART, Group.ALL, Measure.TRAINING_LOAD, Period.LAST_30_DAYS, Size.LARGE),
+                    card(Kind.ZONES, Group.ALL, Measure.TIME, Period.LAST_30_DAYS, Size.MEDIUM),
+                    card(Kind.LAST, Group.ALL, Measure.TIME, Period.ALL, Size.SMALL)),
+            Template.SKI, List.of(
+                    card(Kind.NUMBER, Group.SKIING, Measure.DAYS, Period.CURRENT, Size.SMALL),
+                    card(Kind.NUMBER, Group.BACKCOUNTRY, Measure.CLIMB, Period.CURRENT, Size.SMALL),
+                    card(Kind.NUMBER, Group.ALPINE, Measure.RUNS, Period.CURRENT, Size.SMALL),
+                    card(Kind.LAST, Group.SKIING, Measure.TIME, Period.ALL, Size.SMALL),
+                    card(Kind.CHART, Group.SKIING, Measure.DISTANCE, Period.CURRENT, Size.LARGE),
+                    card(Kind.TOP, Group.SKIING, Measure.TOP_SPEED, Period.ALL, Size.SMALL)));
+
+    private static Card card(Kind kind, Group activities, Measure measure, Period period, Size size) {
+        return new Card(kind, activities, measure, period, size, null);
+    }
 
     private final CardRepository cards;
     private final ActivityRepository activities;
@@ -88,11 +111,11 @@ public class CardService {
         cards.saveOrder(userId, ids);
     }
 
-    /** Adds the example cards, but only to an empty dashboard. */
+    /** Adds a ready set of cards after the others, as far as there is space. */
     @Transactional
-    public void addExamples(long userId) {
-        if (cards.findAll(userId).isEmpty()) {
-            EXAMPLES.forEach(card -> cards.create(userId, card));
-        }
+    public void addTemplate(long userId, Template template) {
+        List<Card> ready = TEMPLATES.get(template);
+        int space = MOST_CARDS - cards.findAll(userId).size();
+        ready.stream().limit(Math.max(0, space)).forEach(card -> cards.create(userId, card));
     }
 }

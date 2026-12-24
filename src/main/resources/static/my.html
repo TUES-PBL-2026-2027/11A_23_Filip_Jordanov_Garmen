@@ -22,13 +22,13 @@
     <main class="band">
         <div class="row">
             <button id="add" class="main" type="button" disabled>Add a card</button>
-            <button id="edit" type="button" aria-pressed="false" hidden>Move or change cards</button>
+            <button id="edit" type="button" aria-pressed="false" hidden>Change cards</button>
+            <div id="templates"></div>
             <span id="message" class="muted" role="status"></span>
         </div>
         <section id="start" class="start" hidden>
             <h2>Build your own dashboard</h2>
-            <p>Each card shows one number, one chart, or your top 3. You choose the activities and the time.</p>
-            <button id="examples" type="button">Start with 5 example cards</button>
+            <p>Choose a ready set below, or add your cards one by one. You can change every card.</p>
         </section>
         <ul id="cards" class="tiles"></ul>
     </main>
@@ -40,6 +40,8 @@
             <div id="activities"></div>
             <div id="measure"></div>
             <div id="period"></div>
+            <div id="size"></div>
+            <div id="look"></div>
             <p id="editor-message" role="alert"></p>
             <div class="row">
                 <button class="main">Save card</button>
@@ -51,6 +53,7 @@
     <script src="common.js"></script>
     <script src="scenery.js"></script>
     <script src="dropdown.js"></script>
+    <script src="sortable.js"></script>
     <script src="my.js"></script>
 </body>
 </html>

@@ -131,7 +131,7 @@ class ProtectionTest {
         signUp(boris, "boris@example.com");
         for (var browser : List.of(anna, boris)) {
             browser.upload("/api/import", ExampleFiles.fit(13, 37)).andExpect(jsonPath("$[0].status").value("ADDED"));
-            browser.send("/api/cards/examples", "").andExpect(status().isNoContent());
+            browser.send("/api/cards/templates/START", "").andExpect(status().isNoContent());
         }
 
         anna.send("/api/protection/delete-account", "{}").andExpect(jsonPath("$.result").value("WRONG"));
