@@ -75,10 +75,10 @@ function drawTimeline({ step, bars }, measure) {
     const select = index => {
         columns.forEach((column, i) => column.setAttribute("aria-pressed", i === index));
         showBar(bars[index], step);
+        byId("bar-details").hidden = false;
     };
     columns.forEach((column, index) => column.addEventListener("click", () => select(index)));
     byId("columns").replaceChildren(...columns);
-    byId("bar-details").hidden = bars.length === 0;
-    if (bars.length) select(bars.length - 1);
+    byId("bar-details").hidden = true; // the list opens when the user chooses a column
     byId("columns").scrollLeft = byId("columns").scrollWidth; // start with the newest
 }

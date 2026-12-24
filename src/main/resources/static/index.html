@@ -31,7 +31,43 @@
                 <div><span id="days" class="days"></span><span id="days-label" class="days-label"></span></div>
                 <div id="groups" class="totals" style="margin: 0"></div>
             </div>
-            <div class="chart-card">
+        </div>
+    </header>
+
+    <main id="content" hidden>
+        <section id="week-band" class="week band" hidden>
+            <div class="row">
+                <h2>This week</h2>
+                <span id="week-dates" class="muted"></span>
+            </div>
+            <dl id="week-totals" class="figures"></dl>
+            <ol id="week-days" class="week-days"></ol>
+            <ul id="week-records" class="records"></ul>
+
+            <div class="week-split">
+                <div>
+                    <h3>Goal</h3>
+                    <div id="goal"></div>
+                    <details id="goal-edit">
+                        <summary id="goal-summary">Set a goal</summary>
+                        <form id="goal-form" class="row">
+                            <label>Climb on skis, m<input name="climbMeters" type="number" min="100" max="3000" value="500" required></label>
+                            <label>In under, minutes<input name="minutes" type="number" min="10" max="600" value="60" required></label>
+                            <label>Until<input name="due" type="date" required></label>
+                            <button class="main">Save goal</button>
+                            <button id="goal-delete" type="button" hidden>Delete goal</button>
+                        </form>
+                    </details>
+                </div>
+                <div id="plan-box" hidden>
+                    <h3>Plan: 3 sessions</h3>
+                    <p id="plan-note" class="small muted"></p>
+                    <ul id="plan" class="plan"></ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="chart-band" class="band">
             <div class="row chart-head">
                 <h2 id="chart-title"></h2>
                 <div id="legend" class="legend"></div>
@@ -39,12 +75,9 @@
                 <div id="step"></div>
             </div>
             <div id="columns" class="columns" role="group" aria-labelledby="chart-title"></div>
-            </div>
-        </div>
-    </header>
+        </section>
 
-    <main id="content" hidden>
-        <section id="bar-details" class="band details-band">
+        <section id="bar-details" class="band details-band" hidden>
             <div class="row">
                 <h2 id="bar-title" aria-live="polite"></h2>
                 <span id="bar-count" class="muted"></span>
@@ -56,6 +89,7 @@
             <div class="row">
                 <h2>Trophies</h2>
                 <div id="kind"></div>
+                <button id="more-places" class="push" type="button" aria-pressed="false">Show 2nd and 3rd</button>
             </div>
             <ul id="trophies"></ul>
         </section>
@@ -65,11 +99,8 @@
             <div class="plot"><canvas id="types" role="img" aria-label="Time per activity type"></canvas></div>
         </section>
 
-        <section class="list band">
-            <div class="row">
-                <h2>Activities</h2>
-                <span id="count" class="muted" role="status"></span>
-            </div>
+        <details class="list band">
+            <summary><h2>All activities</h2> <span id="count" class="muted" role="status"></span></summary>
             <div class="row" style="margin-top: 1rem">
                 <input id="search" type="search" placeholder="Name, type or place" aria-label="Search activities">
                 <div id="category"></div>
@@ -96,7 +127,7 @@
             </div>
             <p id="empty" class="empty muted" hidden>No activities match these filters.</p>
             <button id="show-all" type="button" style="margin-top: 1.25rem" hidden></button>
-        </section>
+        </details>
     </main>
 
     <script src="vendor/chart.umd.min.js"></script>
@@ -105,6 +136,7 @@
     <script src="dropdown.js"></script>
     <script src="timeline.js"></script>
     <script src="charts.js"></script>
+    <script src="training.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

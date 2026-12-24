@@ -175,6 +175,7 @@ async function loadActivities() {
 }
 
 async function loadAll() {
+    loadTraining();
     if (filters.period !== "") await chooseNewestPeriod(); // empty means all
     showSport();
     await Promise.all([loadDashboard(), loadTimeline(), loadActivities()]);
@@ -265,6 +266,12 @@ table.tHead.addEventListener("click", event => {
 // The whole row opens the activity. The link stays for the keyboard and for new tabs.
 table.tBodies[0].addEventListener("click", event => {
     if (!event.target.closest("a")) event.target.closest("tr").querySelector("a").click();
+});
+
+byId("more-places").addEventListener("click", event => {
+    const shown = byId("trophies-band").classList.toggle("all-places");
+    event.currentTarget.setAttribute("aria-pressed", shown);
+    event.currentTarget.textContent = shown ? "Show only the best" : "Show 2nd and 3rd";
 });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => dashboard && showDashboard());

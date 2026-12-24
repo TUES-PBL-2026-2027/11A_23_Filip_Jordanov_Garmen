@@ -241,6 +241,7 @@ async function showActivity() {
         showParts(activity.splits);
         showZones(activity.details.heartRateZoneSeconds);
         showNote(note);
+        byId("more").open = Boolean(note.note || note.link); // the user's own words stay in view
         byId("delete-card").hidden = summary.source !== "FILE"; // Garmin would bring back its own activities
         byId("content").hidden = false;
         showMap(url, summary.category, summary.type); // after the content shows, because the map needs its size
