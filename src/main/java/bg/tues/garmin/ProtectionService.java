@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Changes passwords, creates recovery codes, and deletes accounts. */
 @Service
@@ -74,8 +73,10 @@ public class ProtectionService {
         return code.toString();
     }
 
-    /** Sets a new password with the recovery code. A code works once, so the user gets a new one. */
-    @Transactional
+    /**
+     * Sets a new password with the recovery code. A code works once, so the user gets a new one.
+     * Not one transaction: parallel attempts must see each other's count at once.
+     */
     public Recovery recover(String email, String code, String newPassword) {
         String cleanEmail = email == null ? "" : email.strip();
         String who = "recover:" + cleanEmail.toLowerCase(Locale.ROOT);

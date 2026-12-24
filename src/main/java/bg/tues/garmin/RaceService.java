@@ -77,7 +77,7 @@ public class RaceService {
         if (group.isEmpty()) {
             return Result.WRONG_CODE;
         }
-        limit.clear(who);
+        // The count stays. Otherwise the code of an own group would reset it between guesses.
         if (groups.findGroup(group.get()).size() >= MOST_MEMBERS) {
             return Result.FULL;
         }

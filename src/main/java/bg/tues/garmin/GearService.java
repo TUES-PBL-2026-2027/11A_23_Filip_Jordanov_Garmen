@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class GearService {
 
+    private static final int LONGEST_NAME = 100;
+
     private final GearRepository repository;
     private final ActivityRepository activities;
 
@@ -52,7 +54,8 @@ public class GearService {
 
     /** @param gearId null for new gear. Returns false when the values are wrong or the gear is unknown. */
     public boolean save(long userId, Long gearId, String name, List<Category> categories) {
-        if (name == null || name.isBlank() || categories == null || categories.isEmpty()) {
+        if (name == null || name.isBlank() || name.length() > LONGEST_NAME || categories == null || categories.isEmpty()
+                || categories.stream().anyMatch(Objects::isNull)) {
             return false;
         }
         List<Category> chosen = categories.stream().distinct().toList();

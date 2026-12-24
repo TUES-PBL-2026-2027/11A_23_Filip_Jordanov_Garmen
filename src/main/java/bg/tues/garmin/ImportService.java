@@ -23,6 +23,8 @@ public class ImportService {
     static final int LARGEST_FILE = 20 * 1024 * 1024;
     /** A small ZIP file can become huge, so all its files together have a limit too. */
     static final int LARGEST_CONTENT = 60 * 1024 * 1024;
+    /** Each activity costs database work, so one upload cannot have any number of them. */
+    static final int MOST_ACTIVITIES = 200;
 
     /** The page asks for the kind when it sees this. */
     static final String UNKNOWN_TYPE = "unknown";
@@ -67,9 +69,14 @@ public class ImportService {
 
     public List<Result> add(long userId, byte[] file, Answers answers, ZoneId zone) {
         List<Result> results = new ArrayList<>();
+        int[] activitiesLeft = {MOST_ACTIVITIES};
         try {
             open(file, new int[] {LARGEST_CONTENT}, content -> {
                 List<FileActivity> found = read(content);
+                activitiesLeft[0] -= found.size();
+                if (activitiesLeft[0] < 0) {
+                    throw new UnreadableFileException("The file has too many activities");
+                }
                 if (found.isEmpty()) {
                     results.add(Result.of(Status.NO_ACTIVITY));
                 }
@@ -151,6 +158,8 @@ public class ImportService {
                         }
                     } else if (name.endsWith(".fit") || name.endsWith(".gpx")) {
                         reader.read(unpack(zip, bytesLeft));
+                    } else {
+                        discard(zip, bytesLeft);
                     }
                 }
             }
@@ -166,6 +175,20 @@ public class ImportService {
             throw new UnreadableFileException("The unpacked file is too large");
         }
         return content;
+    }
+
+    /**
+     * The app skips other files, but ZIP has to unpack them to reach the next one. So they count too, or a tiny
+     * ZIP file could keep the server busy for a long time.
+     */
+    private static void discard(InputStream stream, int[] bytesLeft) throws IOException {
+        byte[] buffer = new byte[8192];
+        for (int read = stream.read(buffer); read >= 0; read = stream.read(buffer)) {
+            bytesLeft[0] -= read;
+            if (bytesLeft[0] < 0) {
+                throw new UnreadableFileException("The unpacked file is too large");
+            }
+        }
     }
 
     private static List<FileActivity> read(byte[] content) {

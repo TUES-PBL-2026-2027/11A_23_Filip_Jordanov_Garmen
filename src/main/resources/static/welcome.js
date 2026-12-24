@@ -26,7 +26,8 @@ async function submit(form, action) {
         byId("message").textContent = await action(Object.fromEntries(new FormData(form))) ?? "";
     } catch (error) {
         console.error(error);
-        byId("message").textContent = "This did not work. Try again.";
+        byId("message").textContent = error.status === 429
+            ? "Too many requests from your network. Wait a minute, then try again." : "This did not work. Try again.";
     }
     buttons.forEach(button => { button.disabled = false; });
 }

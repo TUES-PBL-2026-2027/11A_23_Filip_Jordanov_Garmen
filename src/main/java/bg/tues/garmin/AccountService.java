@@ -18,6 +18,9 @@ public class AccountService {
 
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     private static final int SHORTEST_PASSWORD = 8;
+    /** No real address is longer. The check also keeps the pattern fast. */
+    private static final int LONGEST_EMAIL = 254;
+    private static final int LONGEST_NAME = 100;
     /** BCrypt cannot use more. */
     private static final int LONGEST_PASSWORD_BYTES = 72;
 
@@ -26,10 +29,12 @@ public class AccountService {
     private final KeyVault vault;
     private final PasswordEncoder passwords;
     private final String savedKey;
+    private final WebAddresses addresses;
     private final String unusedHash;
 
     public AccountService(AccountRepository accounts, GarminService garmin, KeyVault vault, PasswordEncoder passwords,
-            @Value("${garmin.api-key}") String savedKey) {
+            @Value("${garmin.api-key}") String savedKey, WebAddresses addresses) {
+        this.addresses = addresses;
         this.accounts = accounts;
         this.garmin = garmin;
         this.vault = vault;
@@ -58,9 +63,12 @@ public class AccountService {
     public record SignUp(Long userId, Problem problem) {
     }
 
-    /** The key from .env can be used once, by the person who used this computer before accounts existed. */
+    /**
+     * The key from .env can be used once, by the person who used this computer before accounts existed.
+     * Never on a copy that is open to the internet, because any visitor could take it.
+     */
     public boolean canUseSavedKey() {
-        return !savedKey.isEmpty() && accounts.hasLocalUser();
+        return addresses.onlyThisComputer() && !savedKey.isEmpty() && accounts.hasLocalUser();
     }
 
     /** Checks the key with Garmin and reads the name. */
@@ -77,7 +85,7 @@ public class AccountService {
     @Transactional
     public SignUp finishSignUp(NewUser newUser, String email, String firstName, String password) {
         String cleanEmail = clean(email);
-        String cleanName = clean(firstName);
+        String cleanName = shortName(firstName);
         Problem problem = problem(cleanEmail, cleanName, password);
         if (problem != null) {
             return new SignUp(null, problem);
@@ -105,12 +113,12 @@ public class AccountService {
         if (clean(firstName).isEmpty()) {
             return false;
         }
-        accounts.saveFirstName(userId, clean(firstName));
+        accounts.saveFirstName(userId, shortName(firstName));
         return true;
     }
 
     private Problem problem(String email, String firstName, String password) {
-        if (!EMAIL.matcher(email).matches()) {
+        if (email.length() > LONGEST_EMAIL || !EMAIL.matcher(email).matches()) {
             return Problem.EMAIL_WRONG;
         }
         if (firstName.isEmpty()) {
@@ -125,6 +133,11 @@ public class AccountService {
     static boolean isPasswordLength(String password) {
         return password != null && password.length() >= SHORTEST_PASSWORD
                 && password.getBytes(StandardCharsets.UTF_8).length <= LONGEST_PASSWORD_BYTES;
+    }
+
+    private static String shortName(String text) {
+        String name = clean(text);
+        return name.length() <= LONGEST_NAME ? name : name.substring(0, LONGEST_NAME).strip();
     }
 
     private static String clean(String text) {

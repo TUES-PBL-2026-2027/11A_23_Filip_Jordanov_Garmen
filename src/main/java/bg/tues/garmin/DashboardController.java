@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class DashboardController {
 
+    private static final int LONGEST_NAME = 120;
+
     private final DashboardService service;
 
     public DashboardController(DashboardService service) {
@@ -67,6 +69,9 @@ public class DashboardController {
     @PutMapping(path = "/api/activities/{id}/name", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ActivityPage> rename(@AuthenticationPrincipal SignedInUser user, @PathVariable String id,
             @RequestBody OwnName body) {
+        if (body.name() != null && body.name().length() > LONGEST_NAME) {
+            return ResponseEntity.badRequest().build();
+        }
         return ResponseEntity.of(service.rename(user.id(), id, body.name()));
     }
 
