@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Garmin Dashboard</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; color: #1c2430; background: #fff; }
+        li { font-family: ui-monospace, monospace; }
+    </style>
+</head>
+<body>
+    <h1>Garmin Dashboard</h1>
+    <p id="status">Checking the database…</p>
+    <ul id="tables"></ul>
+    <script>
+        const status = document.getElementById("status");
+        fetch("/api/status")
+            .then(response => {
+                if (!response.ok) throw new Error(response.status);
+                return response.json();
+            })
+            .then(({ tables }) => {
+                status.textContent = `The app is running. The database has ${tables.length} tables:`;
+                for (const name of tables) {
+                    const item = document.createElement("li");
+                    item.textContent = name;
+                    document.getElementById("tables").append(item);
+                }
+            })
+            .catch(() => { status.textContent = "The app is running, but it cannot read the database."; });
+    </script>
+</body>
+</html>
