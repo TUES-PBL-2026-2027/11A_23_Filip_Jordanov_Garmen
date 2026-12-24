@@ -1,0 +1,41 @@
+# Project plan (draft)
+
+## Goal
+A web app that shows a user's Garmin data in personal dashboards.
+
+## Decision: data source
+- The pilot uses Garmin.
+- Strava comes after the pilot works. It needs a paid subscription.
+- Garmin code stays behind one common interface, so another source can be added without changing the dashboards.
+
+## Technology
+- Backend: Java, three layers (web, service, data access)
+- Database: PostgreSQL
+- Frontend: HTML, CSS, JavaScript, Chart.js
+- Running the app: Docker
+
+## Security
+- Each user enters their own API key.
+- API keys are encrypted before they are saved in the database.
+- App secrets stay in a local `.env` file, never in the repo.
+
+## Five weeks
+1. Repo setup and data model
+2. Sign-in and encrypted API key storage
+3. Garmin sync and activity import
+4. Ready dashboards
+5. Custom dashboards, tests, Docker, and documentation
+
+## After the pilot
+- Add Strava as a second data source.
+- Add more features.
+
+## Garmin access
+- We use the official Garmin Personal API. Each user has one API key.
+- The app exchanges the key for an access token. The token lasts up to 24 hours. There is no refresh token, so the app requests a new one with the key.
+- A key expires after 30 days, 90 days, 180 days, or one year. The app must tell the user when a new key is needed.
+- Access is read-only. The app must handle rate limits.
+- Garmin intends this API for personal, non-commercial use of your own data. The pilot stays non-commercial.
+
+## Open question
+- Does Garmin allow one hosted app where several users each enter their own key? Its pages do not say. Until we know, the pilot runs with Filip's own account only.
