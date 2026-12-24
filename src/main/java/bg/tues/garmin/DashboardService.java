@@ -3,22 +3,16 @@ package bg.tues.garmin;
 import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
-import bg.tues.garmin.Dashboard.Peak;
+import bg.tues.garmin.Dashboard.PeriodDays;
 import bg.tues.garmin.Dashboard.Trophy;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
-import bg.tues.garmin.Dashboard.Week;
-import bg.tues.garmin.Sport.Period;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -44,14 +38,22 @@ public class DashboardService {
         List<Activity> chosen = inPeriod(ofSport, sport, period);
         List<Activity> counted = chosen.stream().filter(activity -> countedIds.contains(activity.id())).toList();
         return new Dashboard(
-                periods(ofSport, sport),
+                periods(ofSport, sport, countedIds),
                 days(counted),
                 chosen.size() - counted.size(),
                 groups(sport, counted),
-                peaks(counted),
                 trophies(sport, counted),
-                weeks(counted),
                 timePerType(counted));
+    }
+
+    /** @param step the time per bar, or null to let the app choose */
+    public Timeline timeline(Sport sport, Integer period, Timeline.Step step) {
+        List<Activity> all = repository.findAll();
+        Set<String> countedIds = DayRules.counted(all);
+        List<Activity> counted = all.stream()
+                .filter(activity -> sport.includes(activity) && countedIds.contains(activity.id()))
+                .toList();
+        return Timeline.of(inPeriod(counted, sport, period), step);
     }
 
     public List<ActivityRow> activities(Sport sport, Integer period, Set<Category> categories, String search,
@@ -102,11 +104,14 @@ public class DashboardService {
         return activities.stream().filter(activity -> activity.category() == category).toList();
     }
 
-    private static List<Period> periods(List<Activity> activities, Sport sport) {
+    /** Newest first. */
+    private static List<PeriodDays> periods(List<Activity> activities, Sport sport, Set<String> countedIds) {
         return activities.stream()
-                .map(activity -> sport.periodOf(activity.day()))
-                .distinct()
-                .sorted(Comparator.comparing(Period::startYear).reversed())
+                .collect(Collectors.groupingBy(activity -> sport.periodOf(activity.day())))
+                .entrySet().stream()
+                .map(entry -> new PeriodDays(entry.getKey().startYear(), entry.getKey().label(),
+                        days(entry.getValue().stream().filter(activity -> countedIds.contains(activity.id())).toList())))
+                .sorted(Comparator.comparing(PeriodDays::startYear).reversed())
                 .toList();
     }
 
@@ -134,16 +139,6 @@ public class DashboardService {
                     new Figure("moved, without lifts", sum(counted, Activity::ownDistanceMeters), Unit.DISTANCE),
                     new Figure("active", sum(counted, Activity::durationSeconds), Unit.TIME))));
         };
-    }
-
-    /** One peak per day, oldest first. The name comes from the activity with the most meters. */
-    private static List<Peak> peaks(List<Activity> counted) {
-        return byDay(counted).values().stream().map(sameDay -> {
-            Activity main = sameDay.stream()
-                    .max(Comparator.comparing(activity -> Objects.requireNonNullElse(activity.verticalMeters(), 0.0)))
-                    .orElseThrow();
-            return new Peak(main.day(), sum(sameDay, Activity::verticalMeters), main.category(), main.id(), main.name());
-        }).toList();
     }
 
     private static List<Trophy> trophies(Sport sport, List<Activity> counted) {
@@ -183,11 +178,7 @@ public class DashboardService {
 
     /** Two activities on the same day are one day. */
     private static int days(List<Activity> activities) {
-        return byDay(activities).size();
-    }
-
-    private static TreeMap<LocalDate, List<Activity>> byDay(List<Activity> activities) {
-        return activities.stream().collect(Collectors.groupingBy(Activity::day, TreeMap::new, Collectors.toList()));
+        return (int) activities.stream().map(Activity::day).distinct().count();
     }
 
     private static int runs(List<Activity> activities) {
@@ -196,30 +187,6 @@ public class DashboardService {
 
     private static double sum(List<Activity> activities, Function<Activity, Double> value) {
         return activities.stream().map(value).filter(Objects::nonNull).mapToDouble(Double::doubleValue).sum();
-    }
-
-    /** Weeks without activities are included with zeros, so the chart shows the breaks. */
-    private static List<Week> weeks(List<Activity> activities) {
-        TreeMap<LocalDate, List<Activity>> byWeek = activities.stream()
-                .collect(Collectors.groupingBy(activity -> monday(activity.day()), TreeMap::new, Collectors.toList()));
-        List<Week> weeks = new ArrayList<>();
-        if (byWeek.isEmpty()) {
-            return weeks;
-        }
-        for (LocalDate week = byWeek.firstKey(); !week.isAfter(byWeek.lastKey()); week = week.plusWeeks(1)) {
-            List<Activity> inWeek = byWeek.getOrDefault(week, List.of());
-            weeks.add(new Week(week, distance(inWeek, Category.ALPINE), distance(inWeek, Category.BACKCOUNTRY),
-                    distance(inWeek, Category.CYCLING), distance(inWeek, Category.OTHER)));
-        }
-        return weeks;
-    }
-
-    private static double distance(List<Activity> activities, Category category) {
-        return sum(inCategory(activities, category), Activity::ownDistanceMeters);
-    }
-
-    private static LocalDate monday(LocalDate day) {
-        return day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     /** The types with the most time. The smaller ones are added together. */

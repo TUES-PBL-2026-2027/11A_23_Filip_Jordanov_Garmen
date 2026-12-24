@@ -8,23 +8,16 @@ const problems = {
 const FIRST_ROWS = 25;
 const singular = { days: "day", runs: "run", activities: "activity" };
 const names = { ALPINE: "Alpine", BACKCOUNTRY: "Backcountry", CYCLING: "Cycling", OTHER: "Other" };
+const everyDay = "Every alpine day counts. A backcountry day needs at least 100 m of climbing or height difference.";
 const sports = {
-    SKIING: {
-        days: "ski days", all: "All seasons", categories: ["ALPINE", "BACKCOUNTRY"],
-        caption: "Each peak is one ski day. A higher peak means more metres climbed, or skied down on alpine days.",
-        rule: "a backcountry day needs at least 100 m of climbing or height difference"
-    },
-    CYCLING: {
-        days: "bike days", all: "All years", categories: ["CYCLING"],
-        caption: "Each hill is one bike day. A higher hill means more metres climbed.",
-        rule: "a bike day needs at least 5 km"
-    },
+    SKIING: { days: "ski days", all: "All seasons", categories: ["ALPINE", "BACKCOUNTRY"], rule: everyDay },
+    CYCLING: { days: "bike days", all: "All years", categories: ["CYCLING"], rule: "A bike day needs at least 5 km." },
     ALL: {
         days: "active days", all: "All years", categories: ["ALPINE", "BACKCOUNTRY", "CYCLING", "OTHER"],
-        caption: "Each peak is one active day. A higher peak means more metres climbed, or skied down on alpine days.",
-        rule: "short ski and bike activities do not count"
+        rule: `${everyDay} A bike day needs at least 5 km.`
     }
 };
+const steps = { DAY: "Day", WEEK: "Week", MONTH: "Month" };
 
 const byId = id => document.getElementById(id);
 const message = byId("message");
@@ -32,10 +25,12 @@ const table = byId("activities");
 const address = new URLSearchParams(location.search);
 const filters = {
     sport: sports[address.get("sport")] ? address.get("sport") : "SKIING",
-    period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : "",
+    period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : address.get("period") === "all" ? "" : null,
     category: "", search: "", countedOnly: false, sort: "DATE", descending: true
 };
+const view = { measure: "distance", step: "" }; // an empty step lets Java choose
 let dashboard = null;
+let timeline = null;
 let lastRequest = 0;
 
 function showStatus({ state, firstName, total, lastSyncedAt }) {
@@ -76,19 +71,23 @@ function toTrophy({ title, value, unit, activityId, activityName, day }) {
 
 function showDashboard() {
     const sport = sports[filters.sport];
-    const { days, activitiesNotCounted, groups, peaks, trophies, weeks, timePerType } = dashboard;
+    const { days, activitiesNotCounted, groups, trophies, timePerType } = dashboard;
     byId("days").textContent = format.count(days);
     byId("days-label").textContent = days === 1 ? sport.days.slice(0, -1) : sport.days;
     byId("groups").replaceChildren(...groups.map(toGroup));
-    byId("caption").textContent = activitiesNotCounted === 0 ? sport.caption
-        : `${sport.caption} Not counted: ${activitiesNotCounted} short ${activitiesNotCounted === 1 ? "activity" : "activities"}, because ${sport.rule}.`;
+    byId("rule").textContent = activitiesNotCounted === 0 ? ""
+        : `Not counted: ${activitiesNotCounted} short ${activitiesNotCounted === 1 ? "activity" : "activities"}. ${sport.rule}`;
     byId("trophies-band").hidden = trophies.length === 0;
     byId("trophies").replaceChildren(...trophies.map(toTrophy));
     byId("types-card").hidden = filters.sport !== "ALL";
-    byId("charts").classList.toggle("two", filters.sport === "ALL");
-    drawRange(byId("range"), byId("tip"), peaks);
-    drawWeeks(weeks, sport.categories);
     if (filters.sport === "ALL") drawTypes(timePerType);
+}
+
+function showTimeline() {
+    byId("chart-title").textContent = `${measures[view.measure].text} per ${steps[timeline.step].toLowerCase()}`;
+    menus.measure.set(Object.entries(measures).map(([value, { text }]) => ({ value, text })), view.measure);
+    menus.step.set(Object.entries(steps).map(([value, text]) => ({ value, text })), timeline.step);
+    drawTimeline(timeline, view.measure);
 }
 
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
@@ -96,26 +95,44 @@ function showSport() {
     document.body.dataset.sport = filters.sport;
     for (const button of byId("sports").children) button.setAttribute("aria-pressed", button.dataset.sport === filters.sport);
     const { categories } = sports[filters.sport];
-    byId("categories").hidden = categories.length < 2;
-    byId("categories").replaceChildren(...["", ...categories].map(category => {
-        const button = element("button", "", category ? names[category] : "All");
-        button.type = "button";
-        button.dataset.category = category;
-        button.setAttribute("aria-pressed", category === filters.category);
-        return button;
+    byId("category").hidden = categories.length < 2;
+    menus.category.set([{ value: "", text: "All types" }, ...categories.map(value => ({ value, text: names[value] }))], filters.category);
+    menus.counted.set([{ value: "", text: "All activities" }, { value: "yes", text: "Only real days" }], filters.countedOnly ? "yes" : "");
+    byId("legend").hidden = filters.sport !== "ALL"; // the skiing totals already show the colours
+    byId("legend").replaceChildren(...categories.map(category => {
+        const item = element("span");
+        item.append(element("span", `swatch ${category}`), names[category]);
+        return item;
     }));
-    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period })}`);
+    history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all" })}`);
 }
+
+const isCurrent = (sport, period) => sport === filters.sport && period === filters.period;
 
 async function loadDashboard() {
     const { sport, period } = filters;
     const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period })}`);
-    if (sport !== filters.sport || period !== filters.period) return; // another tab is already loading
+    if (!isCurrent(sport, period)) return; // another tab is already loading
     dashboard = result;
-    byId("period").replaceChildren(new Option(sports[sport].all, ""),
-        ...dashboard.periods.map(({ startYear, label }) => new Option(label, startYear)));
-    byId("period").value = period;
+    menus.period.set([{ value: "", text: sports[sport].all },
+        ...dashboard.periods.map(({ startYear, label, days }) => ({ value: String(startYear), text: label, hint: dayCount(days) }))], period);
     showDashboard();
+}
+
+async function loadTimeline() {
+    const { sport, period } = filters;
+    const { step } = view;
+    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, step })}`);
+    if (!isCurrent(sport, period) || step !== view.step) return;
+    timeline = result;
+    showTimeline();
+}
+
+/** Without a choice, the page starts with the newest season or year. */
+async function chooseNewestPeriod() {
+    const { sport } = filters;
+    const { periods } = await getJson(`/api/dashboard?${new URLSearchParams({ sport })}`);
+    if (sport === filters.sport && filters.period === null) filters.period = String(periods[0]?.startYear ?? "");
 }
 
 function toCells(activity) {
@@ -157,8 +174,9 @@ async function loadActivities() {
 }
 
 async function loadAll() {
+    if (filters.period === null) await chooseNewestPeriod();
     showSport();
-    await Promise.all([loadDashboard(), loadActivities()]);
+    await Promise.all([loadDashboard(), loadTimeline(), loadActivities()]);
 }
 
 /** Runs an action and shows the text if it fails. */
@@ -182,6 +200,30 @@ async function sendToGarmin(button, waiting, url, method, body) {
     button.disabled = false;
 }
 
+const menus = {
+    period: dropdown(byId("period"), "Period", value => {
+        filters.period = value;
+        view.step = "";
+        refresh(loadAll);
+    }),
+    measure: dropdown(byId("measure"), "Show", value => {
+        view.measure = value;
+        showTimeline();
+    }),
+    step: dropdown(byId("step"), "Per", value => {
+        view.step = value;
+        refresh(loadTimeline);
+    }),
+    category: dropdown(byId("category"), "Type", value => {
+        filters.category = value;
+        refresh(loadActivities);
+    }),
+    counted: dropdown(byId("counted"), "Days", value => {
+        filters.countedOnly = value === "yes";
+        refresh(loadActivities);
+    })
+};
+
 const refresh = action => attempt(action, "The app could not load your activities.");
 
 byId("sync").addEventListener("click", event =>
@@ -203,30 +245,13 @@ byId("change-key").addEventListener("click", () => {
 byId("sports").addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || button.dataset.sport === filters.sport) return;
-    Object.assign(filters, { sport: button.dataset.sport, period: "", category: "" });
+    Object.assign(filters, { sport: button.dataset.sport, period: null, category: "" });
+    view.step = "";
     refresh(loadAll);
-});
-
-byId("period").addEventListener("change", event => {
-    filters.period = event.target.value;
-    refresh(loadAll);
-});
-
-byId("counted-only").addEventListener("change", event => {
-    filters.countedOnly = event.target.checked;
-    refresh(loadActivities);
 });
 
 byId("search").addEventListener("input", event => {
     filters.search = event.target.value;
-    refresh(loadActivities);
-});
-
-byId("categories").addEventListener("click", event => {
-    const chosen = event.target.closest("button");
-    if (!chosen) return;
-    filters.category = chosen.dataset.category;
-    for (const button of byId("categories").children) button.setAttribute("aria-pressed", button === chosen);
     refresh(loadActivities);
 });
 
@@ -248,13 +273,6 @@ table.tBodies[0].addEventListener("click", event => {
 });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => dashboard && showDashboard());
-
-let drawnWidth = 0;
-new ResizeObserver(() => {
-    const width = byId("range").clientWidth;
-    if (dashboard && width && width !== drawnWidth) drawRange(byId("range"), byId("tip"), dashboard.peaks);
-    drawnWidth = width;
-}).observe(byId("range"));
 
 refresh(async () => {
     const status = await getJson("/api/garmin/status");

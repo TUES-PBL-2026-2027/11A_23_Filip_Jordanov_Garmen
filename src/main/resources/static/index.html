@@ -31,51 +31,52 @@
                     <button type="button" data-sport="CYCLING">Cycling</button>
                     <button type="button" data-sport="ALL">All activities</button>
                 </nav>
-                <select id="period" class="push" aria-label="Season or year"></select>
+                <div id="period" class="push"></div>
             </div>
             <div class="totals">
                 <div><span id="days" class="days"></span><span id="days-label" class="days-label"></span></div>
                 <div id="groups" class="totals" style="margin: 0"></div>
             </div>
-            <svg id="range" role="group" aria-label="Your days as mountains"></svg>
+            <div class="row chart-head">
+                <h2 id="chart-title"></h2>
+                <div id="legend" class="legend"></div>
+                <div id="measure" class="push"></div>
+                <div id="step"></div>
+            </div>
+            <div id="columns" class="columns" role="group" aria-labelledby="chart-title"></div>
         </div>
-        <div id="tip" hidden></div>
     </header>
 
     <main id="content" hidden>
-        <div class="caption band" id="caption"></div>
+        <section id="bar-details" class="band details-band">
+            <div class="row">
+                <h2 id="bar-title" aria-live="polite"></h2>
+                <span id="bar-count" class="muted"></span>
+            </div>
+            <ul id="bar-activities"></ul>
+        </section>
 
         <section id="trophies-band" class="trophies band">
             <h2>Trophies</h2>
             <ul id="trophies"></ul>
         </section>
 
-        <section id="charts" class="charts band">
-            <div>
-                <h2>Distance per week</h2>
-                <div id="legend" class="legend"></div>
-                <div class="plot"><canvas id="weeks" role="img" aria-label="Distance per week. The numbers are in the table below."></canvas></div>
-                <details>
-                    <summary class="muted">Show as table</summary>
-                    <div class="scroll"><table id="weeks-table"><thead><tr></tr></thead><tbody></tbody></table></div>
-                </details>
-            </div>
-            <div id="types-card">
-                <h2>Time per activity type</h2>
-                <div class="plot"><canvas id="types" role="img" aria-label="Time per activity type"></canvas></div>
-            </div>
+        <section id="types-card" class="band">
+            <h2>Time per activity type</h2>
+            <div class="plot"><canvas id="types" role="img" aria-label="Time per activity type"></canvas></div>
         </section>
 
         <section class="list band">
             <div class="row">
                 <h2>Activities</h2>
                 <span id="count" class="muted" role="status"></span>
-                <input id="search" class="push" type="search" placeholder="Name, type or place" aria-label="Search activities">
             </div>
             <div class="row" style="margin-top: 1rem">
-                <div id="categories" class="choices" role="group" aria-label="Activity group"></div>
-                <label class="check"><input id="counted-only" type="checkbox"> Only real days</label>
+                <input id="search" type="search" placeholder="Name, type or place" aria-label="Search activities">
+                <div id="category"></div>
+                <div id="counted"></div>
             </div>
+            <p id="rule" class="muted small"></p>
             <div class="scroll">
                 <table id="activities">
                     <thead>
@@ -101,7 +102,8 @@
 
     <script src="vendor/chart.umd.min.js"></script>
     <script src="common.js"></script>
-    <script src="range.js"></script>
+    <script src="dropdown.js"></script>
+    <script src="timeline.js"></script>
     <script src="charts.js"></script>
     <script src="app.js"></script>
 </body>

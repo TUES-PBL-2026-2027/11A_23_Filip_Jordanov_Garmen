@@ -42,6 +42,7 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Alpine distance counts only ski runs. Backcountry distance counts the whole tour.
 - Cycling is one group: road, mountain, enduro, and all other bike types.
 - Two activities on one day are one day. A ski season runs from 1 September to 31 August. The other tabs use calendar years.
+- The main chart has one column per day, week, or month. It shows distance, time, climb, or descent. A click lists the activities.
 - Java calculates all numbers. The browser only draws them.
 
 ### What is a real day

@@ -9,12 +9,14 @@ import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.ActivityRow.Sort;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
-import bg.tues.garmin.Dashboard.Peak;
+import bg.tues.garmin.Dashboard.PeriodDays;
 import bg.tues.garmin.Dashboard.Trophy;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
-import bg.tues.garmin.Dashboard.Week;
 import bg.tues.garmin.Sport.Period;
+import bg.tues.garmin.Timeline.Bar;
+import bg.tues.garmin.Timeline.Part;
+import bg.tues.garmin.Timeline.Step;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -64,8 +66,6 @@ class DashboardServiceTest {
                         new Figure("days", 1, Unit.COUNT),
                         new Figure("climbed", 450.0, Unit.METERS),
                         new Figure("whole tours", 4000.0, Unit.DISTANCE))));
-        assertThat(dashboard.peaks())
-                .containsExactly(new Peak(SATURDAY, 4850.0, Category.ALPINE, "resort", "Borovets"));
     }
 
     @Test
@@ -102,7 +102,7 @@ class DashboardServiceTest {
     void userChoiceWinsOverTheRule() {
         save(withChoice(park, true), withChoice(oldTour, false), withChoice(shop, true));
 
-        assertThat(service.dashboard(Sport.SKIING, null).peaks()).extracting(Peak::activityId).containsExactly("park");
+        assertThat(ids(Sport.SKIING, null, Set.of(), "", true)).containsExactly("park");
         assertThat(service.dashboard(Sport.CYCLING, null).days()).isEqualTo(1);
     }
 
@@ -122,17 +122,43 @@ class DashboardServiceTest {
         assertThat(Sport.SKIING.periodOf(LocalDate.parse("2099-12-01")).label()).isEqualTo("2099/00");
         assertThat(Sport.CYCLING.periodOf(LocalDate.parse("2026-09-01"))).isEqualTo(new Period(2026, "2026"));
         assertThat(service.dashboard(Sport.SKIING, 2025).periods())
-                .containsExactly(new Period(2026, "2026/27"), new Period(2025, "2025/26"));
+                .containsExactly(new PeriodDays(2026, "2026/27", 1), new PeriodDays(2025, "2025/26", 1));
     }
 
     @Test
-    void addsDistancePerWeekAndKeepsEmptyWeeks() {
-        save(run, resort, morningTour, eveningTour);
+    void showsOneBarPerRealDayWithItsActivities() {
+        Timeline timeline = service.timeline(Sport.SKIING, 2026, null);
 
-        assertThat(service.dashboard(Sport.ALL, null).weeks()).containsExactly(
-                new Week(LocalDate.parse("2026-11-30"), 0, 0, 0, 5000.0),
-                new Week(LocalDate.parse("2026-12-07"), 0, 0, 0, 0),
-                new Week(LocalDate.parse("2026-12-14"), 23000.0, 4000.0, 0, 0));
+        assertThat(timeline.step()).isEqualTo(Step.DAY);
+        assertThat(timeline.bars()).singleElement().satisfies(bar -> {
+            assertThat(bar.start()).isEqualTo(SATURDAY);
+            assertThat(bar.days()).isEqualTo(1);
+            assertThat(bar.parts()).containsExactly(
+                    new Part(Category.ALPINE, 23000.0, 3600.0, 0, 4400.0),
+                    new Part(Category.BACKCOUNTRY, 4000.0, 7200.0, 450.0, 0));
+            assertThat(bar.activities()).extracting(ActivityRow::id).containsExactly("tour-1", "resort", "tour-2");
+        });
+    }
+
+    @Test
+    void monthsAndWeeksKeepBreaks() {
+        Timeline months = service.timeline(Sport.CYCLING, null, Step.MONTH);
+        assertThat(months.bars()).extracting(Bar::start).containsExactly(
+                LocalDate.parse("2026-08-01"), LocalDate.parse("2026-09-01"), LocalDate.parse("2026-10-01"));
+        assertThat(months.bars()).extracting(Bar::days).containsExactly(1, 0, 1);
+
+        save(run, resort);
+        assertThat(service.timeline(Sport.ALL, null, Step.WEEK).bars()).extracting(Bar::start).containsExactly(
+                LocalDate.parse("2026-11-30"), LocalDate.parse("2026-12-07"), LocalDate.parse("2026-12-14"));
+    }
+
+    @Test
+    void usesMonthsWhenThereAreManyDays() {
+        when(repository.findAll()).thenReturn(IntStream.rangeClosed(10, 24)
+                .mapToObj(day -> activity("d" + day, "Run", "running", "2026-12-" + day + "T07:00", 5000.0, null))
+                .toList());
+
+        assertThat(service.timeline(Sport.ALL, null, null).step()).isEqualTo(Step.MONTH);
     }
 
     @Test
@@ -154,7 +180,7 @@ class DashboardServiceTest {
             Dashboard dashboard = service.dashboard(sport, null);
             assertThat(dashboard.days()).isZero();
             assertThat(dashboard.trophies()).isEmpty();
-            assertThat(dashboard.weeks()).isEmpty();
+            assertThat(service.timeline(sport, null, null).bars()).isEmpty();
         }
     }
 

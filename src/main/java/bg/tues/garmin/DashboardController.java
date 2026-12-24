@@ -26,6 +26,12 @@ public class DashboardController {
         return service.dashboard(sport, period);
     }
 
+    @GetMapping("/api/timeline")
+    public Timeline timeline(@RequestParam Sport sport, @RequestParam(required = false) Integer period,
+            @RequestParam(required = false) Timeline.Step step) {
+        return service.timeline(sport, period, step);
+    }
+
     @GetMapping("/api/activities")
     public List<ActivityRow> activities(
             @RequestParam Sport sport,
