@@ -21,6 +21,14 @@ browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (Postg
 | PV and PVC | `k8s/storage.yaml` |
 | Pipeline | `.github/workflows/pipeline.yml` |
 
+## In simple words
+- **Container:** a box with one program and everything it needs. It runs the same on every computer.
+- **Image:** the recipe result, a finished box that you can copy. A Dockerfile is the recipe.
+- **Docker Compose:** starts several boxes together on one computer.
+- **Kubernetes:** a manager that keeps the boxes running. You say "two copies of the backend", and it replaces a copy that stops.
+- **Pod:** one running copy in Kubernetes.
+- **Pipeline:** a robot on GitHub. After each push it tests the code, builds the boxes, and gives them to Kubernetes.
+
 ## Before the defence
 1. Start the cluster:
    ```bash

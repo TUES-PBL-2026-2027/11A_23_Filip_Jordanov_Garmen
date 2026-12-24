@@ -46,6 +46,19 @@ A web app that shows a user's Garmin data in personal dashboards.
 - The user adds gear and chooses the kinds of activities for it. Kinora asks about it on each of these activities.
 - Kinora never guesses. Totals count only the activities where the user answered "yes".
 
+## Notes and weather
+- The user can write a text and save one link for each activity, for example to race results. A sync keeps them.
+- Links must start with http or https, so a link cannot run code in the page.
+- Garmin's Personal API has no weather. Kinora reads it from Open-Meteo, which is free for non-commercial use.
+- Weather is off until the user turns it on, because Open-Meteo gets the date, the height, and the place of the activity.
+- Kinora saves the start of an activity rounded to about 1 km, and never the exact point.
+- The weather is calculated by a model for the highest point. It is not a measurement.
+
+## Trophies
+- Each trophy shows the best three activities. A menu chooses the kind of activity.
+- Boats and motors do not compete with sport on land for distance, climb, and speed. Water has its own trophies.
+- Speed on foot does not count in the shared trophies, because GPS errors give impossible values.
+
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
 - The first sync reads the full history. Later syncs read at least the last 30 days.
