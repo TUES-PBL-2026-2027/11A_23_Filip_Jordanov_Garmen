@@ -27,6 +27,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Run ./start.sh once. It creates the .env file}
       GARMIN_API_KEY: ${GARMIN_API_KEY:-}
+      SESSION_COOKIE: KINORA_DOCKER
     depends_on:
       database:
         condition: service_healthy

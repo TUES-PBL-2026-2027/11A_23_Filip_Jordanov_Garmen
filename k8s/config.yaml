@@ -7,3 +7,4 @@ data:
   DB_NAME: garmin
   DB_USER: garmin
   DB_URL: jdbc:postgresql://database:5432/garmin
+  SESSION_COOKIE: KINORA_CLUSTER
