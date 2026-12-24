@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Kinora's own icon: two peaks, the sun, and a trail. Full bleed: iOS and Android round the corners. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f4252"/>
+      <stop offset="1" stop-color="#257de0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="362" cy="142" r="44" fill="#f5c842"/>
+  <path fill="#93c5da" d="M0 410 L130 260 L215 335 L335 205 L512 385 V512 H0 Z"/>
+  <path fill="#ffffff" d="M335 205 L288 256 L312 250 L332 274 L354 252 L384 258 Z M130 260 L96 299 L120 294 L136 310 L152 293 L170 296 Z"/>
+  <path fill="#0b2b36" d="M0 410 C110 344 215 356 300 396 S440 428 512 376 V512 H0 Z"/>
+  <path fill="none" stroke="#ff7a66" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" d="M172 432 C262 414 218 388 302 382"/>
+</svg>
