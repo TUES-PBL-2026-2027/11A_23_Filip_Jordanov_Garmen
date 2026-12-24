@@ -2,7 +2,11 @@ package bg.tues.garmin;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,10 +85,25 @@ public class GarminClient {
                 text(item.path("activityId")),
                 text(item.path("activityName")),
                 text(type.isObject() ? type.path("typeKey") : type),
-                text(item.path("startTimeLocal")),
-                number(item.path("distance")),
+                utcTime(text(item.path("startTimeGMT"))),
                 number(item.path("duration")),
-                number(item.path("averageHR")));
+                number(item.path("distance")),
+                number(item.path("elevationGain")),
+                number(item.path("calories")),
+                number(item.path("averageHR")),
+                number(item.path("maxHR")));
+    }
+
+    /** Garmin sends UTC times without a time zone, for example "2026-12-24 05:00:00". */
+    private static Instant utcTime(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(value.replace(' ', 'T').replace("Z", "")).toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String text(JsonNode value) {

@@ -10,6 +10,7 @@ import bg.tues.garmin.GarminService.State;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,7 +24,7 @@ class GarminServiceTest {
 
     private static final String ACTIVITIES = """
             [{"activityId": 7, "activityName": "Morning run", "activityType": {"typeKey": "running"},
-              "startTimeLocal": "2026-12-24 07:00:00", "distance": 5000.5, "duration": 1800.0}]
+              "startTimeGMT": "2026-12-24 05:00:00", "distance": 5000.5, "duration": 1800.0}]
             """;
 
     @TempDir
@@ -46,7 +47,8 @@ class GarminServiceTest {
 
         assertThat(result.state()).isEqualTo(State.CONNECTED);
         assertThat(result.activities()).containsExactly(
-                new Activity("7", "Morning run", "running", "2026-12-24 07:00:00", 5000.5, 1800.0, null));
+                new Activity("7", "Morning run", "running", Instant.parse("2026-12-24T05:00:00Z"),
+                        1800.0, 5000.5, null, null, null, null));
         garmin.verify();
     }
 
