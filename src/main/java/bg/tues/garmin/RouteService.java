@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,24 +19,21 @@ public class RouteService {
     private final RouteRepository repository;
     private final ActivityRepository activities;
     private final GarminService garmin;
-    private final String tiles;
 
-    public RouteService(RouteRepository repository, ActivityRepository activities, GarminService garmin,
-            @Value("${kinora.map-tiles}") String tiles) {
+    public RouteService(RouteRepository repository, ActivityRepository activities, GarminService garmin) {
         this.repository = repository;
         this.activities = activities;
         this.garmin = garmin;
-        this.tiles = tiles;
     }
 
     /** NONE: nothing was recorded, for example indoors. NOT_SAVED: a file from before the map. */
     public enum State { READY, NONE, NOT_SAVED, UNAVAILABLE }
 
-    /** @param tiles the address of the map background, or null when the user did not allow it */
-    public record Answer(State state, List<Route.Part> parts, String tiles) {
+    /** @param background true when the user allows map pictures from other services */
+    public record Answer(State state, List<Route.Part> parts, boolean background) {
 
         private static Answer without(State state) {
-            return new Answer(state, List.of(), null);
+            return new Answer(state, List.of(), false);
         }
     }
 
@@ -60,7 +56,7 @@ public class RouteService {
         if (route.get().parts().isEmpty()) {
             return Answer.without(State.NONE);
         }
-        return new Answer(State.READY, route.get().parts(), repository.isMapAllowed(userId) ? tiles : null);
+        return new Answer(State.READY, route.get().parts(), repository.isMapAllowed(userId));
     }
 
     private Optional<Route> download(long userId, Activity activity) {

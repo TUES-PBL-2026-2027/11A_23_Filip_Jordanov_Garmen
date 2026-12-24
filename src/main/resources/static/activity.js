@@ -243,7 +243,7 @@ async function showActivity() {
         showNote(note);
         byId("delete-card").hidden = summary.source !== "FILE"; // Garmin would bring back its own activities
         byId("content").hidden = false;
-        showMap(url, summary.category); // after the content shows, because the map needs its size
+        showMap(url, summary.category, summary.type); // after the content shows, because the map needs its size
         showWeather();
     } catch (error) {
         console.error(error);

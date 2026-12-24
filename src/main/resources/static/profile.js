@@ -107,7 +107,7 @@ function showMapPermission(allowed) {
     byId("map-toggle").onclick = () => attempt(async () => {
         await send("/api/profile/map", "PUT", { allowed: !allowed });
         showMapPermission(!allowed);
-    }, allowed ? "The map background is off." : "The map background is on. Open an activity to see it.");
+    }, allowed ? "The map pictures are off." : "The map pictures are on. Open an activity to see them.");
 }
 
 function toPasskey({ id, name, createdAt, lastUsedAt }) {

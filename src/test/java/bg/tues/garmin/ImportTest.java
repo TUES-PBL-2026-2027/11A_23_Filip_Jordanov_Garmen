@@ -1,7 +1,6 @@
 package bg.tues.garmin;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -69,10 +68,9 @@ class ImportTest {
 
         anna.read("/api/activities/" + id + "/route").andExpect(jsonPath("$.state").value("READY"))
                 .andExpect(jsonPath("$.parts[0].points[0][0]").isNumber())
-                .andExpect(jsonPath("$.tiles").value(nullValue()));
+                .andExpect(jsonPath("$.background").value(false));
         anna.change("/api/profile/map", "{\"allowed\": true}").andExpect(status().isNoContent());
-        anna.read("/api/activities/" + id + "/route")
-                .andExpect(jsonPath("$.tiles").value("https://tile.openstreetmap.org/{z}/{x}/{y}.png"));
+        anna.read("/api/activities/" + id + "/route").andExpect(jsonPath("$.background").value(true));
         byte[] saved = jdbc.queryForObject("SELECT route FROM activity_routes", byte[].class);
         assertThat(new String(saved, StandardCharsets.ISO_8859_1)).doesNotContain("parts");
 

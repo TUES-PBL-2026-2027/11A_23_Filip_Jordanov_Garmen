@@ -102,7 +102,10 @@ A web app that shows a user's Garmin data in personal dashboards.
 - The page of an activity shows its route. Ski runs and lifts have their own colors.
 - A file gives the route at the import. For Garmin, Kinora asks for the activity file when you open the activity for the first time.
 - Routes show exact places, so Kinora encrypts them.
-- The map background comes from OpenStreetMap. It is off until you turn it on.
+- Behind the route: satellite (EOX Sentinel-2 cloudless), terrain (OpenTopoMap), or streets (OpenStreetMap). Ski runs, MTB trails, cycle routes, and hiking trails come from Waymarked Trails.
+- These pictures are off until you turn them on.
+- EOX and Waymarked Trails allow only use that earns no money. Waymarked Trails also asks for open source.
+- Sharper satellite pictures, for example from Esri, need an account and a key.
 
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.

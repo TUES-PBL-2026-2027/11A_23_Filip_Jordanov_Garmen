@@ -26,12 +26,10 @@ import org.junit.jupiter.api.Test;
 class RouteTest {
 
     private static final long USER = 1;
-    private static final String TILES = "https://tiles.example/{z}/{x}/{y}.png";
-
     private final RouteRepository repository = mock(RouteRepository.class);
     private final ActivityRepository activities = mock(ActivityRepository.class);
     private final GarminService garmin = mock(GarminService.class);
-    private final RouteService service = new RouteService(repository, activities, garmin, TILES);
+    private final RouteService service = new RouteService(repository, activities, garmin);
 
     @Test
     void keepsOnlyThePointsThatChangeTheShape() {
@@ -85,7 +83,7 @@ class RouteTest {
 
         assertThat(answer.state()).isEqualTo(State.READY);
         assertThat(answer.parts()).isNotEmpty();
-        assertThat(answer.tiles()).isNull(); // the user did not allow the background
+        assertThat(answer.background()).isFalse(); // the user did not allow it
         verify(repository).save(USER, "1", new Route(answer.parts()));
     }
 
@@ -96,7 +94,7 @@ class RouteTest {
         when(repository.find(USER, "1")).thenReturn(Optional.of(new Route(List.of(line))));
         when(repository.isMapAllowed(USER)).thenReturn(true);
 
-        assertThat(service.route(USER, "1").orElseThrow().tiles()).isEqualTo(TILES);
+        assertThat(service.route(USER, "1").orElseThrow().background()).isTrue();
         verify(garmin, never()).activityFile(USER, "1");
     }
 
