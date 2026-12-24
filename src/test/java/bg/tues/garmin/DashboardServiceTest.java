@@ -83,7 +83,7 @@ class DashboardServiceTest {
 
         assertThat(service.dashboard(null).timePerType())
                 .hasSize(8)
-                .last().isEqualTo(new TypeTime("all_smaller_types", 3 * 3600.0));
+                .last().isEqualTo(new TypeTime("all_smaller_types", Category.OTHER, 3 * 3600.0));
     }
 
     @Test
@@ -110,7 +110,7 @@ class DashboardServiceTest {
         assertThat(service.activities(null, Set.of(), "", Sort.ASCENT, false)).extracting(ActivityRow::id)
                 .containsExactly("tour-2", "tour-1", "old", "resort", "run");
         assertThat(service.activities(null, Set.of(), "", Sort.ASCENT, true)).extracting(ActivityRow::id)
-                .containsExactly("resort", "old", "tour-1", "tour-2", "run");
+                .containsExactly("old", "tour-1", "tour-2", "resort", "run");
     }
 
     @Test

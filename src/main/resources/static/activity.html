@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Activity – Kinora</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a href="./">← All activities</a>
+    <header style="margin-top: 1rem">
+        <h1 id="name">Loading…</h1>
+        <div id="about" class="muted"></div>
+    </header>
+    <main id="content" hidden>
+        <section class="card"><dl id="figures" class="grid"></dl></section>
+        <section id="parts-card" class="card" hidden>
+            <h2>Parts of this activity</h2>
+            <div class="scroll">
+                <table id="parts">
+                    <thead><tr><th>Part</th><th class="number">Count</th><th class="number">Distance</th><th class="number">Time</th><th class="number">Climb</th><th class="number">Descent</th><th class="number">Top speed</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+        <section id="zones-card" class="card" hidden>
+            <h2>Time in heart rate zones</h2>
+            <div id="zones"></div>
+        </section>
+    </main>
+    <script src="common.js"></script>
+    <script src="activity.js"></script>
+</body>
+</html>

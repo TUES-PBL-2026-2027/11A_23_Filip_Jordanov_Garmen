@@ -43,7 +43,7 @@ public class DashboardService {
                 seasons(all),
                 days(chosen.stream().filter(activity -> activity.category().isSkiing()).toList()),
                 new Alpine(days(alpine), runs(alpine), sum(alpine, Activity::ownDistanceMeters)),
-                new Backcountry(days(backcountry), sum(backcountry, Activity::elevationGainMeters),
+                new Backcountry(days(backcountry), sum(backcountry, Activity::ownAscentMeters),
                         sum(backcountry, Activity::ownDistanceMeters)),
                 weeks(chosen),
                 timePerType(chosen));
@@ -130,7 +130,7 @@ public class DashboardService {
         List<TypeTime> sorted = activities.stream()
                 .collect(Collectors.groupingBy(Activity::type, Collectors.summingDouble(Activity::durationSeconds)))
                 .entrySet().stream()
-                .map(entry -> new TypeTime(entry.getKey(), entry.getValue()))
+                .map(entry -> new TypeTime(entry.getKey(), Category.of(entry.getKey()), entry.getValue()))
                 .sorted(Comparator.comparing(TypeTime::seconds).reversed())
                 .toList();
         if (sorted.size() <= SHOWN_TYPES) {
@@ -138,7 +138,7 @@ public class DashboardService {
         }
         List<TypeTime> shown = new ArrayList<>(sorted.subList(0, SHOWN_TYPES - 1));
         double rest = sorted.stream().skip(SHOWN_TYPES - 1).mapToDouble(TypeTime::seconds).sum();
-        shown.add(new TypeTime("all_smaller_types", rest));
+        shown.add(new TypeTime("all_smaller_types", Category.OTHER, rest));
         return shown;
     }
 }

@@ -26,6 +26,6 @@ public record Dashboard(
     public record Week(LocalDate monday, double alpineMeters, double backcountryMeters, double otherMeters) {
     }
 
-    public record TypeTime(String type, double seconds) {
+    public record TypeTime(String type, Category category, double seconds) {
     }
 }

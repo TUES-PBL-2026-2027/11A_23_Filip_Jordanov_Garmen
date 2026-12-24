@@ -3,46 +3,122 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Garmin Dashboard</title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 56rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; color: #1c2430; background: #fff; }
-        .scroll { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 0.5rem; text-align: left; border-bottom: 1px solid #d9dee5; white-space: nowrap; }
-        .number { text-align: right; font-variant-numeric: tabular-nums; }
-        label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-        input, button { font: inherit; padding: 0.5rem 0.75rem; border: 1px solid #8a94a3; border-radius: 0.375rem; }
-        input { width: min(28rem, 100%); box-sizing: border-box; }
-        button { cursor: pointer; background: #fff; color: inherit; }
-        .main { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
-        button:disabled { opacity: 0.6; cursor: default; }
-        .hint { color: #5a6575; font-size: 0.875rem; }
-        footer { margin-top: 3rem; color: #5a6575; font-size: 0.875rem; }
-    </style>
+    <title>Kinora</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Garmin Dashboard</h1>
-    <h2>Activities</h2>
-    <p id="garmin" role="status">Loading your activities…</p>
-    <form id="key-form" hidden>
-        <label for="key">Garmin API key</label>
-        <input id="key" type="password" autocomplete="off" spellcheck="false" required>
-        <button id="save" class="main">Save key</button>
-        <p class="hint">Create a key in your <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin settings</a>. The app saves it only on this computer.</p>
-    </form>
-    <p>
-        <button id="sync" class="main" type="button" hidden>Sync</button>
+    <header class="bar">
+        <div>
+            <h1>Kinora</h1>
+            <div id="message" class="muted" role="status">Loading your activities…</div>
+        </div>
+        <label class="push">Season
+            <select id="season"><option value="">All seasons</option></select>
+        </label>
         <button id="change-key" type="button" hidden>Change key</button>
-    </p>
-    <div class="scroll">
-        <table id="activities" hidden>
-            <thead>
-                <tr><th>Date</th><th>Name</th><th>Type</th><th class="number">Distance</th><th class="number">Time</th><th class="number">Heart rate</th></tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </div>
-    <footer id="database">Checking the database…</footer>
+        <button id="sync" class="main" type="button" hidden>Sync</button>
+    </header>
+
+    <section id="key-card" class="card" hidden>
+        <form id="key-form">
+            <label for="key">Garmin API key</label>
+            <div class="bar">
+                <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+                <button id="save" class="main">Save key</button>
+            </div>
+            <p class="muted">Create a key in your <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin settings</a>. The app saves it only on this computer.</p>
+        </form>
+    </section>
+
+    <main id="content" hidden>
+        <section class="ski" aria-label="Skiing">
+            <div class="card">
+                <h2>Ski days</h2>
+                <div id="ski-days" class="hero"></div>
+                <div class="muted">Alpine and backcountry. A day with both counts once.</div>
+            </div>
+            <div class="card">
+                <h2><span class="swatch ALPINE"></span>Alpine</h2>
+                <dl class="figures">
+                    <div><dt>Days</dt><dd id="alpine-days"></dd></div>
+                    <div><dt>Runs</dt><dd id="alpine-runs"></dd></div>
+                    <div><dt>Skied, without lifts</dt><dd id="alpine-distance"></dd></div>
+                </dl>
+            </div>
+            <div class="card">
+                <h2><span class="swatch BACKCOUNTRY"></span>Backcountry</h2>
+                <dl class="figures">
+                    <div><dt>Days</dt><dd id="backcountry-days"></dd></div>
+                    <div><dt>Climbed</dt><dd id="backcountry-ascent"></dd></div>
+                    <div><dt>Whole tours, up and down</dt><dd id="backcountry-distance"></dd></div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="charts">
+            <div class="card">
+                <h2>Distance per week</h2>
+                <div class="legend muted">
+                    <span><span class="swatch ALPINE"></span>Alpine, without lifts</span>
+                    <span><span class="swatch BACKCOUNTRY"></span>Backcountry</span>
+                    <span><span class="swatch"></span>Other</span>
+                </div>
+                <div class="plot"><canvas id="weeks" role="img" aria-label="Distance per week. The numbers are in the table below."></canvas></div>
+                <details>
+                    <summary>Show as table</summary>
+                    <div class="scroll">
+                        <table id="weeks-table">
+                            <thead><tr><th>Week of</th><th class="number">Alpine</th><th class="number">Backcountry</th><th class="number">Other</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <div class="card">
+                <h2>Time per activity type</h2>
+                <div class="plot"><canvas id="types" role="img" aria-label="Time per activity type"></canvas></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="bar">
+                <h2>Activities</h2>
+                <span id="count" class="muted" role="status"></span>
+                <input id="search" class="push" type="search" placeholder="Name, type or place" aria-label="Search activities">
+            </div>
+            <div id="categories" class="choices" role="group" aria-label="Activity group" style="margin-top: 0.75rem">
+                <button type="button" data-category="" aria-pressed="true">All</button>
+                <button type="button" data-category="ALPINE,BACKCOUNTRY" aria-pressed="false">All skiing</button>
+                <button type="button" data-category="ALPINE" aria-pressed="false">Alpine</button>
+                <button type="button" data-category="BACKCOUNTRY" aria-pressed="false">Backcountry</button>
+                <button type="button" data-category="OTHER" aria-pressed="false">Other</button>
+            </div>
+            <div class="scroll">
+                <table id="activities">
+                    <thead>
+                        <tr>
+                            <th aria-sort="descending"><button type="button" data-sort="DATE">Date</button></th>
+                            <th><button type="button" data-sort="NAME">Name</button></th>
+                            <th><button type="button" data-sort="TYPE">Type</button></th>
+                            <th class="number"><button type="button" data-sort="DISTANCE">Distance</button></th>
+                            <th class="number"><button type="button" data-sort="TIME">Time</button></th>
+                            <th class="number"><button type="button" data-sort="ASCENT">Climb</button></th>
+                            <th class="number"><button type="button" data-sort="DESCENT">Descent</button></th>
+                            <th class="number"><button type="button" data-sort="RUNS">Runs</button></th>
+                            <th class="number"><button type="button" data-sort="HEART_RATE">Heart rate</button></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="empty" class="empty" hidden>No activities match these filters.</p>
+            <button id="show-all" type="button" style="margin-top: 1rem" hidden></button>
+        </section>
+    </main>
+
+    <script src="vendor/chart.umd.min.js"></script>
+    <script src="common.js"></script>
+    <script src="charts.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -15,6 +15,7 @@ public record ActivityRow(
         Double distanceMeters,
         Double durationSeconds,
         Double ascentMeters,
+        Double descentMeters,
         Integer runs,
         Double averageHeartRate) {
 
@@ -27,7 +28,8 @@ public record ActivityRow(
                 activity.category(),
                 activity.ownDistanceMeters(),
                 activity.durationSeconds(),
-                activity.elevationGainMeters(),
+                activity.ownAscentMeters(),
+                activity.details().elevationLossMeters(),
                 activity.runs().map(Split::count).orElse(null),
                 activity.averageHeartRate());
     }
@@ -40,6 +42,7 @@ public record ActivityRow(
         DISTANCE(ActivityRow::distanceMeters),
         TIME(ActivityRow::durationSeconds),
         ASCENT(ActivityRow::ascentMeters),
+        DESCENT(ActivityRow::descentMeters),
         RUNS(ActivityRow::runs),
         HEART_RATE(ActivityRow::averageHeartRate);
 

@@ -51,6 +51,11 @@ public record Activity(
                 : distanceMeters;
     }
 
+    /** Lift rides are not climbing, so an alpine day has no value. */
+    public Double ownAscentMeters() {
+        return category() == Category.ALPINE ? null : elevationGainMeters;
+    }
+
     private Optional<Split> split(String splitType) {
         return splits.stream().filter(split -> split.type().equals(splitType)).findFirst();
     }
