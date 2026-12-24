@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Activity – Kinora</title>
+    <link rel="stylesheet" href="vendor/leaflet.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-sport="SKIING">
@@ -26,6 +27,18 @@
         <dl id="main-figures" class="figures"></dl>
     </header>
     <main id="content" class="sections band" hidden>
+        <section>
+            <h2>Map</h2>
+            <p id="map-text">Loading the route…</p>
+            <a id="map-import" class="button" href="import.html" hidden>Import files</a>
+            <div id="map" class="map" hidden></div>
+            <ul id="map-legend" class="map-key" hidden></ul>
+            <div id="map-consent" hidden>
+                <button id="map-on" type="button">Show the map background</button>
+                <p class="muted small">The background comes from OpenStreetMap. It then gets your IP address and sees which areas you look at. It does not get your name.</p>
+                <p id="map-consent-problem" role="alert"></p>
+            </div>
+        </section>
         <section>
             <h2>Your notes</h2>
             <form id="note-form" class="fields wide">
@@ -85,6 +98,8 @@
     </main>
     <script src="common.js"></script>
     <script src="scenery.js"></script>
+    <script src="vendor/leaflet.js"></script>
+    <script src="map.js"></script>
     <script src="activity.js"></script>
 </body>
 </html>

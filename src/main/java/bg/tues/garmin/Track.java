@@ -4,6 +4,7 @@ import bg.tues.garmin.Activity.Split;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -139,6 +140,19 @@ public record Track(List<Point> points) {
         return splits;
     }
 
+    /** For each point, whether the activity went up or down on the way to it. Only skiing has these two. */
+    Route.Direction[] directions(Category category) {
+        var directions = new Route.Direction[points.size()];
+        Arrays.fill(directions, Route.Direction.NONE);
+        if (category == Category.ALPINE || category == Category.BACKCOUNTRY) {
+            for (Leg leg : legs(RUN_METERS)) {
+                Arrays.fill(directions, leg.from() + 1, leg.to() + 1,
+                        leg.meters() > 0 ? Route.Direction.UP : Route.Direction.DOWN);
+            }
+        }
+        return directions;
+    }
+
     /** Finds the turning points of the height. A change of direction needs at least the given height. */
     private List<Leg> legs(double least) {
         List<Integer> places = new ArrayList<>();
@@ -220,12 +234,17 @@ public record Track(List<Point> points) {
         if (b.startsPart() || a.latitude() == null || b.latitude() == null) {
             return 0;
         }
+        double meters = between(a, b);
+        return meters > FASTEST * Math.max(1, seconds(index)) ? 0 : meters;
+    }
+
+    /** The straight distance between two points that both have a place. */
+    static double between(Point a, Point b) {
         double height = Math.toRadians(b.latitude() - a.latitude()) / 2;
         double width = Math.toRadians(b.longitude() - a.longitude()) / 2;
         double h = Math.pow(Math.sin(height), 2) + Math.cos(Math.toRadians(a.latitude()))
                 * Math.cos(Math.toRadians(b.latitude())) * Math.pow(Math.sin(width), 2);
-        double meters = 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
-        return meters > FASTEST * Math.max(1, seconds(index)) ? 0 : meters;
+        return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
     }
 
     private double seconds(int index) {

@@ -243,6 +243,7 @@ async function showActivity() {
         showNote(note);
         byId("delete-card").hidden = summary.source !== "FILE"; // Garmin would bring back its own activities
         byId("content").hidden = false;
+        showMap(url, summary.category); // after the content shows, because the map needs its size
         showWeather();
     } catch (error) {
         console.error(error);
@@ -290,7 +291,8 @@ byId("name-form").addEventListener("submit", async event => {
 
 // The arrow keys open the previous and the next activity.
 document.addEventListener("keydown", event => {
-    if (event.target.matches("input, textarea") || event.altKey || event.ctrlKey || event.metaKey) return;
+    // On the map, the arrow keys move the map.
+    if (event.target.closest("input, textarea, #map") || event.altKey || event.ctrlKey || event.metaKey) return;
     const link = { ArrowLeft: byId("previous"), ArrowRight: byId("next") }[event.key];
     if (link && !link.hidden) link.click();
 });

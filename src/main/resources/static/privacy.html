@@ -18,7 +18,8 @@
                 <li><strong>Your account:</strong> your email, your first name, and a hash of your password and of your recovery code. Nobody can read the password or the code from a hash.</li>
                 <li><strong>Your Garmin key,</strong> if you connect Garmin. Kinora encrypts it.</li>
                 <li><strong>Your activities:</strong> for example time, distance, climb, speed, heart rate, calories, and laps. Heart rate is health data.</li>
-                <li><strong>The place of an activity:</strong> its name, and the start rounded to about 1 km. Kinora does not save the route or your files.</li>
+                <li><strong>The place of an activity:</strong> its name, and the start rounded to about 1 km.</li>
+                <li><strong>The route:</strong> the exact line of each activity that you open or import, so that Kinora can show it on a map. It can show where you live, so Kinora encrypts it. Kinora does not save your files.</li>
                 <li><strong>What you add:</strong> names, notes, links, gear, and your own cards.</li>
                 <li><strong>Passkeys:</strong> only the public key. Your face, fingerprint, and PIN stay on your device.</li>
                 <li><strong>Wrong passwords:</strong> Kinora counts them to stop attacks. It saves the time and a hash of the email, not the password.</li>
@@ -28,7 +29,8 @@
         <section class="reading">
             <h2>Who gets data</h2>
             <ul>
-                <li><strong>Garmin</strong> gets your key when Kinora asks for your activities.</li>
+                <li><strong>Garmin</strong> gets your key when Kinora asks for your activities and their routes.</li>
+                <li><strong>OpenStreetMap</strong> gets your IP address and the map areas that you look at, only if you turn on the map background. It does not get your name.</li>
                 <li><strong>Open-Meteo</strong> gets the date, the height, and the rounded place of an activity, only if you turn on the weather. It does not get your name.</li>
                 <li>Nobody else. Other users cannot see your data. Kinora has no ads and no tracking.</li>
             </ul>
@@ -39,7 +41,7 @@
         </section>
         <section class="reading">
             <h2>Your choices</h2>
-            <p>In your <a href="profile.html">profile</a>, you can turn off the weather, change your Garmin key, and delete your account. Deleting the account deletes all your data from Kinora at once. Your data at Garmin stays.</p>
+            <p>In your <a href="profile.html">profile</a>, you can turn off the weather and the map background, change your Garmin key, and delete your account. Deleting the account deletes all your data from Kinora at once. Your data at Garmin stays.</p>
         </section>
     </main>
     <script src="common.js"></script>

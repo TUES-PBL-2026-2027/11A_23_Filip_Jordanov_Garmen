@@ -273,3 +273,12 @@ legend { padding: 0; font-weight: 600; }
 }
 
 textarea { resize: vertical; line-height: 1.5; }
+
+/* The map is light in both themes, like its background. Its own layers stay below the rest of the page. */
+.map { height: clamp(18rem, 60vh, 32rem); margin-top: 1.25rem; border: 1px solid var(--line); border-radius: 0.625rem; background: #eef1ee; isolation: isolate; }
+/* The key has the light ground of the map, so its colors read the same in a dark theme. */
+.map-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.75rem 0; padding: 0.5rem 0.75rem; list-style: none; border-radius: 0.625rem; background: #eef1ee; color: #0b2b36; }
+.map-key li { display: flex; align-items: center; gap: 0.5rem; }
+.map-key .line { width: 1.75rem; border-top: 4px solid; }
+.map-key .line.dashed { border-top-style: dashed; }
+.map-key .dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: currentColor; }

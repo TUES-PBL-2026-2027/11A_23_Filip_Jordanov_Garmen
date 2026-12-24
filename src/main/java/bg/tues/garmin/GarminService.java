@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,6 +90,22 @@ public class GarminService {
                         page.get().activities().stream().map(Activity::id).filter(Objects::nonNull).toList());
     }
 
+    /**
+     * The recorded file of one activity.
+     *
+     * @return no value when Garmin cannot send it now, and an empty array when Garmin has no file for it
+     */
+    public Optional<byte[]> activityFile(long userId, String activityId) {
+        Optional<String> key = accounts.findGarminKey(userId).map(vault::decrypt);
+        if (key.isEmpty()) {
+            return Optional.empty();
+        }
+        AtomicReference<byte[]> file = new AtomicReference<>();
+        State state = handleErrors(() ->
+                file.set(withToken(userId, key.get(), token -> client.downloadActivity(token, activityId))));
+        return state == State.READY ? Optional.of(file.get()) : Optional.empty();
+    }
+
     /** Removes the access token of a deleted user. */
     public void forget(long userId) {
         tokens.remove(userId);
@@ -145,17 +162,22 @@ public class GarminService {
     }
 
     private List<Activity> requestPage(long userId, String key, LocalDate from, LocalDate to, int start) {
+        return withToken(userId, key, token -> client.findActivities(token, from, to, start, PAGE_SIZE).activities());
+    }
+
+    /** Uses the saved access token, and asks for a new one when it expired. */
+    private <T> T withToken(long userId, String key, Function<String, T> request) {
         String token = tokens.get(userId);
         if (token != null) {
             try {
-                return client.findActivities(token, from, to, start, PAGE_SIZE).activities();
+                return request.apply(token);
             } catch (HttpClientErrorException.Unauthorized e) {
                 log.info("The Garmin access token expired. Requesting a new one.");
             }
         }
         String newToken = client.requestToken(key);
         tokens.put(userId, newToken);
-        return client.findActivities(newToken, from, to, start, PAGE_SIZE).activities();
+        return request.apply(newToken);
     }
 
     /** @param key the clean key, or null when Garmin did not accept it */

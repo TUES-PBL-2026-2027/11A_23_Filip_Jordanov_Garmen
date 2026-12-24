@@ -1,12 +1,14 @@
 package bg.tues.garmin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import bg.tues.garmin.Activity.Details;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -57,6 +59,31 @@ class ImportTest {
     void prepare() throws Exception {
         jdbc.update("DELETE FROM users");
         anna = signUp("anna@example.com");
+    }
+
+    @Test
+    void savesTheRouteEncryptedForItsOwner() throws Exception {
+        byte[] ride = ExampleFiles.gpx("cycling", ExampleFiles.START, LAPS);
+        anna.upload("/api/import", ride);
+        String id = id();
+
+        anna.read("/api/activities/" + id + "/route").andExpect(jsonPath("$.state").value("READY"))
+                .andExpect(jsonPath("$.parts[0].points[0][0]").isNumber())
+                .andExpect(jsonPath("$.tiles").value(nullValue()));
+        anna.change("/api/profile/map", "{\"allowed\": true}").andExpect(status().isNoContent());
+        anna.read("/api/activities/" + id + "/route")
+                .andExpect(jsonPath("$.tiles").value("https://tile.openstreetmap.org/{z}/{x}/{y}.png"));
+        byte[] saved = jdbc.queryForObject("SELECT route FROM activity_routes", byte[].class);
+        assertThat(new String(saved, StandardCharsets.ISO_8859_1)).doesNotContain("parts");
+
+        Browser ben = signUp("ben@example.com");
+        ben.read("/api/activities/" + id + "/route").andExpect(status().isNotFound());
+
+        // A route that is missing comes back when the user imports the same file again.
+        jdbc.update("DELETE FROM activity_routes");
+        anna.read("/api/activities/" + id + "/route").andExpect(jsonPath("$.state").value("NOT_SAVED"));
+        anna.upload("/api/import", ride).andExpect(jsonPath("$[0].status").value("KNOWN"));
+        anna.read("/api/activities/" + id + "/route").andExpect(jsonPath("$.state").value("READY"));
     }
 
     @Test

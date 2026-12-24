@@ -16,7 +16,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.springframework.stereotype.Service;
 
-/** Adds activities from GPX and FIT files. The files themselves are not saved. */
+/** Adds activities from GPX and FIT files. The files themselves are not saved, only the totals and the route. */
 @Service
 public class ImportService {
 
@@ -32,8 +32,11 @@ public class ImportService {
 
     private final ActivityRepository repository;
 
-    public ImportService(ActivityRepository repository) {
+    private final RouteRepository routes;
+
+    public ImportService(ActivityRepository repository, RouteRepository routes) {
         this.repository = repository;
+        this.routes = routes;
     }
 
     public enum Status { ADDED, KNOWN, MAYBE_KNOWN, NEEDS_TYPE, NO_ACTIVITY, UNREADABLE }
@@ -93,14 +96,39 @@ public class ImportService {
         ActivityRow row = ActivityRow.of(activity, true);
         if (type == null) {
             // Without a kind, only a sure match helps. The others wait for the answer.
-            return Duplicates.find(activity, repository.findAll(userId)).filter(match -> match.answer() == Answer.SAME)
-                    .map(match -> new Result(Status.KNOWN, id, row, ActivityRow.of(match.activity(), true)))
+            var same = Duplicates.find(activity, repository.findAll(userId))
+                    .filter(match -> match.answer() == Answer.SAME);
+            same.ifPresent(match -> addRoute(userId, match.activity(), found));
+            return same.map(match -> new Result(Status.KNOWN, id, row, ActivityRow.of(match.activity(), true)))
                     .orElse(new Result(Status.NEEDS_TYPE, id, row, null));
         }
-        return repository.saveFromFile(userId, activity, answers.isDifferent())
-                .map(match -> new Result(match.answer() == Answer.SAME ? Status.KNOWN : Status.MAYBE_KNOWN, id, row,
-                        ActivityRow.of(match.activity(), true)))
-                .orElse(new Result(Status.ADDED, id, row, null));
+        var known = repository.saveFromFile(userId, activity, answers.isDifferent());
+        if (known.isEmpty()) {
+            routes.save(userId, id, Route.of(found.track(), activity.category()));
+            return new Result(Status.ADDED, id, row, null);
+        }
+        boolean isSame = known.get().answer() == Answer.SAME;
+        if (isSame) {
+            addRoute(userId, known.get().activity(), found);
+        }
+        return new Result(isSame ? Status.KNOWN : Status.MAYBE_KNOWN, id, row,
+                ActivityRow.of(known.get().activity(), true));
+    }
+
+    /** A file also gives the route of an activity that the user has already, if it is not saved yet. */
+    private void addRoute(long userId, Activity known, FileActivity found) {
+        Route route = Route.of(found.track(), known.category());
+        if (!route.parts().isEmpty()) {
+            routes.save(userId, known.id(), route);
+        }
+    }
+
+    /** All recorded points of a file, for the map. A triathlon has several activities in one file. */
+    static Track recordedTrack(byte[] file) throws IOException {
+        List<Track.Point> points = new ArrayList<>();
+        open(file, new int[] {LARGEST_CONTENT},
+                content -> read(content).forEach(found -> points.addAll(found.track().points())));
+        return new Track(points);
     }
 
     private interface Reader {

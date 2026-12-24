@@ -100,6 +100,16 @@ function showWeather(allowed) {
     }, allowed ? "Weather is off." : "Weather is on. Open an activity to see it.");
 }
 
+function showMapPermission(allowed) {
+    byId("map-state").textContent = allowed ? "On" : "Off";
+    byId("map-toggle").hidden = false;
+    byId("map-toggle").textContent = allowed ? "Turn off" : "Turn on";
+    byId("map-toggle").onclick = () => attempt(async () => {
+        await send("/api/profile/map", "PUT", { allowed: !allowed });
+        showMapPermission(!allowed);
+    }, allowed ? "The map background is off." : "The map background is on. Open an activity to see it.");
+}
+
 function toPasskey({ id, name, createdAt, lastUsedAt }) {
     const item = element("li");
     const row = element("div", "row");
@@ -195,8 +205,10 @@ byId("signout").addEventListener("click", () => attempt(async () => {
 
 drawScenery("ALL");
 attempt(async () => {
-    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear(), loadPasskeys(), loadProtection()]);
+    const [profile, garmin, weather, map] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"),
+        getJson("/api/profile/weather"), getJson("/api/profile/map"), loadGear(), loadPasskeys(), loadProtection()]);
     showWeather(weather.allowed);
+    showMapPermission(map.allowed);
     byId("name-form").elements.firstName.value = profile.firstName ?? "";
     byId("email").textContent = profile.email;
     showGarmin(garmin);

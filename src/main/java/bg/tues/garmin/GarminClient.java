@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
@@ -25,6 +26,7 @@ public class GarminClient {
     private static final String BASE_URL = "https://personal.connectapi.garmin.com";
     private static final String TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
     private static final String ACTIVITIES_PATH = "/activitylist-service/activities/search/activities";
+    private static final String FILE_PATH = "/download-service/files/activity/{id}";
 
     private final RestClient http;
 
@@ -69,6 +71,21 @@ public class GarminClient {
             ownerName = text(item.path("ownerFullName"));
         }
         return new Page(activities, ownerName);
+    }
+
+    /** The recorded file of one activity, in a ZIP file. Empty when Garmin has no file for it. */
+    public byte[] downloadActivity(String token, String activityId) {
+        try {
+            byte[] file = http.get()
+                    .uri(FILE_PATH, activityId)
+                    .header("Authorization", "Bearer " + token)
+                    .accept(MediaType.ALL)
+                    .retrieve()
+                    .body(byte[].class);
+            return file == null ? new byte[0] : file;
+        } catch (HttpClientErrorException.NotFound e) {
+            return new byte[0]; // for example, an activity that the user typed in
+        }
     }
 
     /** @param ownerName the full name in Garmin, or null when the page is empty */

@@ -88,7 +88,7 @@ A web app that shows a user's Garmin data in personal dashboards.
 - A user can add activities from GPX and FIT files. This works without Garmin, also for a new account.
 - ZIP and GZ files work too. A file can have 20 MB, and 60 MB when it is unpacked.
 - Kinora reads both formats with its own Java code. The Garmin library for FIT has its own license, and this project needs GPL v3.
-- Kinora keeps the totals. It does not keep the file or the exact route.
+- Kinora keeps the totals and the route. It does not keep the file.
 - A FIT file has totals from the watch. For a GPX file, Kinora calculates distance, climb, top speed, ski runs, and lift rides.
 - If the file does not say what kind of activity it is, Kinora asks the user.
 - Kinora compares each file with the activities of the user. There are three answers:
@@ -97,6 +97,12 @@ A web app that shows a user's Garmin data in personal dashboards.
   - Different: Kinora adds it.
 - Only the page of an activity shows its source. A menu at the top filters the whole tab by source.
 - If Garmin later sends the same activity, it replaces the one from the file. Notes, gear, and the own name stay.
+
+## Map
+- The page of an activity shows its route. Ski runs and lifts have their own colors.
+- A file gives the route at the import. For Garmin, Kinora asks for the activity file when you open the activity for the first time.
+- Routes show exact places, so Kinora encrypts them.
+- The map background comes from OpenStreetMap. It is off until you turn it on.
 
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
