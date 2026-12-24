@@ -240,6 +240,7 @@ async function showActivity() {
         showParts(activity.splits);
         showZones(activity.details.heartRateZoneSeconds);
         showNote(note);
+        byId("delete-card").hidden = !id.startsWith("file-"); // Garmin would bring back its own activities
         byId("content").hidden = false;
         showWeather();
     } catch (error) {
@@ -248,6 +249,17 @@ async function showActivity() {
         byId("about").textContent = "Go back and choose another activity.";
     }
 }
+
+byId("delete").addEventListener("click", async () => {
+    if (!confirm("Delete this activity and your notes about it? You cannot undo this.")) return;
+    try {
+        await send(`/api/import/${encodeURIComponent(id)}`, "DELETE");
+        location.replace(byId("back").href);
+    } catch (error) {
+        console.error(error);
+        byId("delete-problem").textContent = "This did not work. Try again.";
+    }
+});
 
 byId("day-choice").addEventListener("click", async event => {
     const button = event.target.closest("button");

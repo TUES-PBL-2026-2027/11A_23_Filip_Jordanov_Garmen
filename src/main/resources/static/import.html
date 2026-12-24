@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Import files – Kinora</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-sport="ALL">
+    <header class="hero one band">
+        <div class="row">
+            <a class="button" href="./?sport=ALL&amp;period=all">Dashboard</a>
+            <a class="button push" href="profile.html">Profile and gear</a>
+        </div>
+        <h1>Import files</h1>
+    </header>
+    <main class="sections band">
+        <section>
+            <div id="drop" class="start">
+                <h2>Add GPX or FIT files</h2>
+                <p>You get these files from your watch, or from apps such as Garmin Connect, Strava, and Komoot. ZIP and GZ files work too. The limit is 20 MB per file.</p>
+                <input id="files" type="file" multiple accept=".gpx,.fit,.zip,.gz" aria-label="Files" hidden>
+                <div class="row">
+                    <button id="choose" class="main" type="button">Choose files</button>
+                    <span class="muted only-wide">or drop them here</span>
+                </div>
+            </div>
+            <p id="summary" role="status"></p>
+            <ul id="results" class="items" hidden></ul>
+        </section>
+        <section>
+            <h2>Good to know</h2>
+            <p>Kinora keeps the totals of the activity, not the file or the exact route.</p>
+            <p>If you already have an activity from the same time, Kinora does not add it again.</p>
+            <p>GPX files have no totals, so Kinora calculates them. The climb can differ a little from your watch.</p>
+        </section>
+    </main>
+    <script src="common.js"></script>
+    <script src="scenery.js"></script>
+    <script src="dropdown.js"></script>
+    <script src="import.js"></script>
+</body>
+</html>

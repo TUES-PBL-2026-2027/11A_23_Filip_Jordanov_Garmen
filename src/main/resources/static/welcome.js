@@ -5,6 +5,7 @@ const signUpProblems = {
     PASSWORD_WRONG_LENGTH: "Use a password with 8 to 72 characters."
 };
 const forms = ["signin", "key-step", "account-step"];
+let usesGarmin = true;
 
 function showForm(name) {
     for (const form of forms) byId(form).hidden = form !== name;
@@ -33,6 +34,7 @@ async function checkKey(values) {
     const { state, firstName } = await send("/api/signup/key", "POST", values);
     byId("key-step").reset();
     if (state !== "READY") return garminProblems[state];
+    usesGarmin = true;
     showForm("account-step");
     const form = byId("account-step");
     form.elements.firstName.value = firstName;
@@ -78,11 +80,22 @@ byId("key-step").addEventListener("submit", event => {
 
 byId("saved-key").addEventListener("click", () => submit(byId("key-step"), () => checkKey({ useSavedKey: true })));
 
+byId("without-garmin").addEventListener("click", () => submit(byId("key-step"), async () => {
+    await send("/api/signup/without-garmin", "POST");
+    usesGarmin = false;
+    showForm("account-step");
+    byId("found").textContent = "After this, you can add activities from GPX and FIT files. You can still connect Garmin later.";
+}));
+
 byId("account-step").addEventListener("submit", event => {
     event.preventDefault();
     submit(event.target, async values => {
         const { problem } = await send("/api/signup/account", "POST", values);
         if (problem) return signUpProblems[problem];
+        if (!usesGarmin) {
+            location.replace("import.html");
+            return;
+        }
         byId("message").textContent = "Getting your activities from Garmin…";
         await send("/api/garmin/sync", "POST", {}).catch(console.error); // the dashboard can sync again
         location.replace("./");

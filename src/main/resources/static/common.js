@@ -13,13 +13,13 @@ async function getJson(url, options) {
     return response.status === 204 ? null : response.json();
 }
 
-/** Sends a change. The token from the cookie proves that the request comes from this page. */
+/** Sends a change, or a file as it is. The token from the cookie proves that the request comes from this page. */
 function send(url, method, body) {
     const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? "";
     return getJson(url, {
         method,
-        headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(token) },
-        body: body === undefined ? undefined : JSON.stringify(body)
+        headers: { "Content-Type": body instanceof Blob ? "application/octet-stream" : "application/json", "X-XSRF-TOKEN": decodeURIComponent(token) },
+        body: body === undefined || body instanceof Blob ? body : JSON.stringify(body)
     });
 }
 
@@ -47,7 +47,7 @@ const passkeyProblem = error => ({
 })[error.name];
 
 const garminProblems = {
-    NO_KEY: "Add your Garmin API key in your profile to see your activities.",
+    NO_KEY: "Import your files, or add your Garmin API key in your profile.",
     KEY_REJECTED: "This Garmin key did not work. Check that you copied all of it, or create a new one.",
     RATE_LIMITED: "Garmin received too many requests. Wait a few minutes, then try again.",
     UNAVAILABLE: "Garmin did not send usable data. Try again later."

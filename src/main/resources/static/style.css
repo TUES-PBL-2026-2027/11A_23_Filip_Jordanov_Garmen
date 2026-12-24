@@ -159,6 +159,7 @@ button.main { background: var(--accent); border-color: var(--accent); color: var
 
 /* My dashboard */
 .start { max-width: 38rem; margin-top: 2rem; padding: 2rem; border: 2px dashed var(--line); border-radius: 1rem; }
+.start.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--page)); }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 1.75rem 0 0; padding: 0; list-style: none; }
 .tile { display: flex; flex-direction: column; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; }
 .tile.CHART { grid-column: span 2; }
@@ -258,6 +259,7 @@ legend { padding: 0; font-weight: 600; }
     /* Twelve bars are too narrow for all numbers and names. */
     .bars.many .bar:not(.highest) .bar-value, .bars.many .bar:nth-child(even) .bar-label { visibility: hidden; }
     .tile.CHART { grid-column: auto; }
+    .only-wide { display: none; }
     .zone { grid-template-columns: 1fr auto; }
     .zone .track { grid-column: 1 / -1; grid-row: 2; }
 }

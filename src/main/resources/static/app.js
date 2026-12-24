@@ -33,7 +33,7 @@ function showStatus({ state, firstName, total, lastSyncedAt }) {
     byId("top").hidden = total === 0;
     byId("content").hidden = total === 0;
     const time = lastSyncedAt && new Date(lastSyncedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-    message.textContent = garminProblems[state] ?? (time ? `Last sync: ${time}` : "Click Sync to get all your activities.");
+    message.textContent = (state === "NO_KEY" && total > 0 ? "" : garminProblems[state]) ?? (time ? `Last sync: ${time}` : "Click Sync to get all your activities.");
 }
 
 function toGroup({ category, figures }) {

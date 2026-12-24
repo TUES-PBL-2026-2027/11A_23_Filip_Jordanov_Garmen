@@ -72,6 +72,17 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Boats and motors do not compete with sport on land for distance, climb, and speed. Water has its own trophies.
 - Speed on foot does not count in the shared trophies, because GPS errors give impossible values.
 
+## Files
+
+- A user can add activities from GPX and FIT files. This works without Garmin, also for a new account.
+- ZIP and GZ files work too. A file can have 20 MB, and 60 MB when it is unpacked.
+- Kinora reads both formats with its own Java code. The Garmin library for FIT has its own license, and this project needs GPL v3.
+- Kinora keeps the totals. It does not keep the file or the exact route.
+- A FIT file has totals from the watch. For a GPX file, Kinora calculates distance, climb, top speed, ski runs, and lift rides.
+- If the file does not say what kind of activity it is, Kinora asks the user.
+- Two activities that share more than half of their time are the same one, so Kinora adds it only once.
+- If Garmin later sends the same activity, it replaces the one from the file. Notes, gear, and the own name stay.
+
 ## Activity sync
 - The page reads activities from the database, not from Garmin. The Sync button copies them from Garmin.
 - The first sync reads the full history. Later syncs read at least the last 30 days.
