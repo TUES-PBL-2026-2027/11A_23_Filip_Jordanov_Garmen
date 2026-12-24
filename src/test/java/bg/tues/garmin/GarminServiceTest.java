@@ -11,6 +11,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import bg.tues.garmin.Activity.Details;
+import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.GarminService.State;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +20,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +38,9 @@ class GarminServiceTest {
 
     private static final String ACTIVITIES = """
             [{"activityId": 7, "activityName": "Morning run", "activityType": {"typeKey": "running"},
-              "startTimeGMT": "2026-12-24 05:00:00", "distance": 5000.5, "duration": 1800.0}]
+              "startTimeGMT": "2026-12-24 05:00:00", "startTimeLocal": "2026-12-24 07:00:00",
+              "distance": 5000.5, "duration": 1800.0, "locationName": "Sofia",
+              "splitSummaries": [{"splitType": "SKI_RUN_SPLIT", "noOfSplits": 11, "elevationLoss": 900.0}]}]
             """;
 
     @TempDir
@@ -60,7 +65,9 @@ class GarminServiceTest {
         assertThat(result.state()).isEqualTo(State.READY);
         assertThat(savedActivities()).containsExactly(
                 new Activity("7", "Morning run", "running", Instant.parse("2026-12-24T05:00:00Z"),
-                        1800.0, 5000.5, null, null, null, null));
+                        LocalDateTime.parse("2026-12-24T07:00:00"), 1800.0, 5000.5, null, null, null, null,
+                        new Details("Sofia", null, null, null, null, null, null, null, null, null, List.of()),
+                        List.of(new Split("SKI_RUN_SPLIT", 11, null, null, null, 900.0, null))));
         garmin.verify();
     }
 
@@ -149,8 +156,8 @@ class GarminServiceTest {
     }
 
     @Test
-    void firstSyncReadsOneYear() {
-        expectFirstDay(LocalDate.now().minusYears(1));
+    void firstSyncReadsFullHistory() {
+        expectFirstDay(LocalDate.of(2000, 1, 1));
         service("test-key").sync();
         garmin.verify();
     }

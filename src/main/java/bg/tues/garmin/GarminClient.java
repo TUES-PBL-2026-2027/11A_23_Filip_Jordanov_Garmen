@@ -1,8 +1,9 @@
 package bg.tues.garmin;
 
+import bg.tues.garmin.Activity.Details;
+import bg.tues.garmin.Activity.Split;
 import java.net.http.HttpClient;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -82,26 +83,71 @@ public class GarminClient {
 
     private static Activity toActivity(JsonNode item) {
         JsonNode type = item.path("activityType");
+        LocalDateTime startedUtc = time(item.path("startTimeGMT"));
+        LocalDateTime startedLocal = time(item.path("startTimeLocal"));
         return new Activity(
                 text(item.path("activityId")),
                 text(item.path("activityName")),
                 text(type.isObject() ? type.path("typeKey") : type),
-                utcTime(text(item.path("startTimeGMT"))),
+                startedUtc == null ? null : startedUtc.toInstant(ZoneOffset.UTC),
+                startedLocal == null ? startedUtc : startedLocal,
                 number(item.path("duration")),
                 number(item.path("distance")),
                 number(item.path("elevationGain")),
                 number(item.path("calories")),
                 number(item.path("averageHR")),
-                number(item.path("maxHR")));
+                number(item.path("maxHR")),
+                toDetails(item),
+                toSplits(item.path("splitSummaries")));
     }
 
-    /** Garmin sends UTC times without a time zone, for example "2026-12-24 05:00:00". */
-    private static Instant utcTime(String value) {
-        if (value == null) {
+    private static Details toDetails(JsonNode item) {
+        List<Double> zones = new ArrayList<>();
+        for (int zone = 1; zone <= 5; zone++) {
+            Double seconds = number(item.path("hrTimeInZone_" + zone));
+            if (seconds != null) {
+                zones.add(seconds);
+            }
+        }
+        return new Details(
+                text(item.path("locationName")),
+                number(item.path("elapsedDuration")),
+                number(item.path("movingDuration")),
+                number(item.path("elevationLoss")),
+                number(item.path("minElevation")),
+                number(item.path("maxElevation")),
+                number(item.path("averageSpeed")),
+                number(item.path("maxSpeed")),
+                number(item.path("steps")),
+                number(item.path("activityTrainingLoad")),
+                zones.size() == 5 ? List.copyOf(zones) : List.of());
+    }
+
+    private static List<Split> toSplits(JsonNode list) {
+        List<Split> splits = new ArrayList<>();
+        for (JsonNode item : list) {
+            String type = text(item.path("splitType"));
+            Double count = number(item.path("noOfSplits"));
+            if (type != null && count != null) {
+                splits.add(new Split(type, count.intValue(),
+                        number(item.path("duration")),
+                        number(item.path("distance")),
+                        number(item.path("totalAscent")),
+                        number(item.path("elevationLoss")),
+                        number(item.path("maxSpeed"))));
+            }
+        }
+        return List.copyOf(splits);
+    }
+
+    /** Garmin sends times without a time zone, for example "2026-12-24 05:00:00". */
+    private static LocalDateTime time(JsonNode value) {
+        String text = text(value);
+        if (text == null) {
             return null;
         }
         try {
-            return LocalDateTime.parse(value.replace(' ', 'T').replace("Z", "")).toInstant(ZoneOffset.UTC);
+            return LocalDateTime.parse(text.replace(' ', 'T').replace("Z", ""));
         } catch (DateTimeParseException e) {
             return null;
         }

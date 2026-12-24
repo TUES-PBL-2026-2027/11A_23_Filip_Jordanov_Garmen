@@ -1,6 +1,10 @@
 package bg.tues.garmin;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 /** One Garmin activity. A value is null when Garmin does not send it. */
 public record Activity(
@@ -8,15 +12,75 @@ public record Activity(
         String name,
         String type,
         Instant startedAt,
+        LocalDateTime startedLocal,
         Double durationSeconds,
         Double distanceMeters,
         Double elevationGainMeters,
         Double calories,
         Double averageHeartRate,
-        Double maxHeartRate) {
+        Double maxHeartRate,
+        Details details,
+        List<Split> splits) {
 
     /** The database needs these values for every activity. */
     public boolean isComplete() {
-        return id != null && type != null && startedAt != null && durationSeconds != null;
+        return id != null && type != null && startedAt != null && startedLocal != null && durationSeconds != null;
+    }
+
+    public Category category() {
+        return Category.of(type);
+    }
+
+    public LocalDate day() {
+        return startedLocal.toLocalDate();
+    }
+
+    /** Ski runs of an alpine day, or descents of a backcountry day. */
+    public Optional<Split> runs() {
+        return switch (category()) {
+            case ALPINE -> split("SKI_RUN_SPLIT");
+            case BACKCOUNTRY -> split("DESCENT_SPLIT");
+            case OTHER -> Optional.empty();
+        };
+    }
+
+    /** The distance without lift rides. For other activities, the whole distance. */
+    public Double ownDistanceMeters() {
+        return category() == Category.ALPINE
+                ? runs().map(Split::distanceMeters).orElse(distanceMeters)
+                : distanceMeters;
+    }
+
+    private Optional<Split> split(String splitType) {
+        return splits.stream().filter(split -> split.type().equals(splitType)).findFirst();
+    }
+
+    /** More values for the page of one activity. */
+    public record Details(
+            String location,
+            Double elapsedSeconds,
+            Double movingSeconds,
+            Double elevationLossMeters,
+            Double minElevationMeters,
+            Double maxElevationMeters,
+            Double averageSpeed,
+            Double maxSpeed,
+            Double steps,
+            Double trainingLoad,
+            List<Double> heartRateZoneSeconds) {
+
+        public static final Details EMPTY =
+                new Details(null, null, null, null, null, null, null, null, null, null, List.of());
+    }
+
+    /** The total of all parts of one kind, for example all lift rides. */
+    public record Split(
+            String type,
+            int count,
+            Double durationSeconds,
+            Double distanceMeters,
+            Double ascentMeters,
+            Double descentMeters,
+            Double maxSpeed) {
     }
 }

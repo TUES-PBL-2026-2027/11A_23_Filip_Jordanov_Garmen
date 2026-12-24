@@ -1,15 +1,23 @@
 package bg.tues.garmin;
 
-import java.sql.PreparedStatement;
+import bg.tues.garmin.Activity.Details;
+import bg.tues.garmin.Activity.Split;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,38 +31,71 @@ public class ActivityRepository {
             WHERE u.email = 'local@localhost' AND c.source = 'GARMIN'
             """;
 
+    /** The columns that a sync writes. Each one has a value with the same name in {@link #values}. */
+    private static final List<String> COLUMNS = List.of(
+            "name", "activity_type", "started_at", "started_local", "duration_seconds", "distance_meters",
+            "elevation_gain_meters", "calories", "avg_heart_rate", "max_heart_rate", "location",
+            "elapsed_seconds", "moving_seconds", "elevation_loss_meters", "min_elevation_meters",
+            "max_elevation_meters", "avg_speed_mps", "max_speed_mps", "steps", "training_load",
+            "hr_zone_1_seconds", "hr_zone_2_seconds", "hr_zone_3_seconds", "hr_zone_4_seconds",
+            "hr_zone_5_seconds");
+
+    private static final String SAVE_ACTIVITY = "INSERT INTO activities (connection_id, external_id, "
+            + String.join(", ", COLUMNS) + ") VALUES (:connection_id, :external_id, "
+            + COLUMNS.stream().map(column -> ":" + column).collect(Collectors.joining(", "))
+            + ") ON CONFLICT (connection_id, external_id) DO UPDATE SET "
+            + COLUMNS.stream().map(column -> column + " = EXCLUDED." + column).collect(Collectors.joining(", "));
+
+    private static final String DELETE_SPLITS = """
+            DELETE FROM activity_splits WHERE activity_id =
+                (SELECT id FROM activities WHERE connection_id = :connection_id AND external_id = :external_id)
+            """;
+
+    private static final String SAVE_SPLIT = """
+            INSERT INTO activity_splits (activity_id, split_type, split_count, duration_seconds,
+                distance_meters, ascent_meters, descent_meters, max_speed_mps)
+            SELECT id, :split_type, :split_count, :duration, :distance, :ascent, :descent, :max_speed
+            FROM activities WHERE connection_id = :connection_id AND external_id = :external_id
+            ON CONFLICT (activity_id, split_type) DO NOTHING
+            """;
+
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate named;
 
     public ActivityRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
     }
 
     /** Adds new activities, updates known ones, and remembers the sync time. All or nothing. */
     @Transactional
     public void saveSync(List<Activity> activities, Instant syncedAt) {
         long connectionId = createLocalConnection();
-        jdbc.batchUpdate("""
-                INSERT INTO activities (connection_id, external_id, name, activity_type, started_at,
-                    duration_seconds, distance_meters, elevation_gain_meters, calories,
-                    avg_heart_rate, max_heart_rate)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (connection_id, external_id) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    activity_type = EXCLUDED.activity_type,
-                    started_at = EXCLUDED.started_at,
-                    duration_seconds = EXCLUDED.duration_seconds,
-                    distance_meters = EXCLUDED.distance_meters,
-                    elevation_gain_meters = EXCLUDED.elevation_gain_meters,
-                    calories = EXCLUDED.calories,
-                    avg_heart_rate = EXCLUDED.avg_heart_rate,
-                    max_heart_rate = EXCLUDED.max_heart_rate
-                """, activities, 100, (statement, activity) -> fill(statement, connectionId, activity));
+        var rows = new ArrayList<MapSqlParameterSource>();
+        var splits = new ArrayList<MapSqlParameterSource>();
+        for (Activity activity : activities) {
+            rows.add(key(connectionId, activity).addValues(values(activity)));
+            for (Split split : activity.splits()) {
+                splits.add(key(connectionId, activity).addValues(values(split)));
+            }
+        }
+        named.batchUpdate(SAVE_ACTIVITY, rows.toArray(MapSqlParameterSource[]::new));
+        named.batchUpdate(DELETE_SPLITS, rows.toArray(MapSqlParameterSource[]::new));
+        named.batchUpdate(SAVE_SPLIT, splits.toArray(MapSqlParameterSource[]::new));
         jdbc.update("UPDATE data_connections SET last_synced_at = ? WHERE id = ?", utc(syncedAt), connectionId);
     }
 
-    public List<Activity> findNewest(int limit) {
+    /** Reads all activities, newest first. */
+    public List<Activity> findAll() {
+        Map<Long, List<Split>> splits = new HashMap<>();
+        jdbc.query("SELECT s.* FROM activity_splits s JOIN activities a ON a.id = s.activity_id"
+                + " WHERE a.connection_id = (" + LOCAL_CONNECTION + ") ORDER BY s.split_type",
+                row -> {
+                    splits.computeIfAbsent(row.getLong("activity_id"), id -> new ArrayList<>()).add(toSplit(row));
+                });
         return jdbc.query("SELECT * FROM activities WHERE connection_id = (" + LOCAL_CONNECTION
-                + ") ORDER BY started_at DESC, id DESC LIMIT ?", (row, number) -> toActivity(row), limit);
+                + ") ORDER BY started_at DESC, id DESC",
+                (row, number) -> toActivity(row, splits.getOrDefault(row.getLong("id"), List.of())));
     }
 
     public int count() {
@@ -79,32 +120,99 @@ public class ActivityRepository {
         return jdbc.queryForObject(LOCAL_CONNECTION, Long.class);
     }
 
-    private static void fill(PreparedStatement statement, long connectionId, Activity activity) throws SQLException {
-        statement.setLong(1, connectionId);
-        statement.setString(2, activity.id());
-        statement.setString(3, activity.name());
-        statement.setString(4, activity.type());
-        statement.setObject(5, utc(activity.startedAt()));
-        statement.setLong(6, Math.round(activity.durationSeconds()));
-        statement.setObject(7, activity.distanceMeters(), Types.DOUBLE);
-        statement.setObject(8, activity.elevationGainMeters(), Types.DOUBLE);
-        statement.setObject(9, rounded(activity.calories()), Types.INTEGER);
-        statement.setObject(10, heartRate(activity.averageHeartRate()), Types.INTEGER);
-        statement.setObject(11, heartRate(activity.maxHeartRate()), Types.INTEGER);
+    private static MapSqlParameterSource key(long connectionId, Activity activity) {
+        return new MapSqlParameterSource("connection_id", connectionId).addValue("external_id", activity.id());
     }
 
-    private static Activity toActivity(ResultSet row) throws SQLException {
+    private static Map<String, Object> values(Activity activity) {
+        Details details = activity.details();
+        Map<String, Object> values = new HashMap<>();
+        values.put("name", activity.name());
+        values.put("activity_type", activity.type());
+        values.put("started_at", utc(activity.startedAt()));
+        values.put("started_local", activity.startedLocal());
+        values.put("duration_seconds", rounded(activity.durationSeconds()));
+        values.put("distance_meters", activity.distanceMeters());
+        values.put("elevation_gain_meters", activity.elevationGainMeters());
+        values.put("calories", rounded(activity.calories()));
+        values.put("avg_heart_rate", heartRate(activity.averageHeartRate()));
+        values.put("max_heart_rate", heartRate(activity.maxHeartRate()));
+        values.put("location", details.location());
+        values.put("elapsed_seconds", rounded(details.elapsedSeconds()));
+        values.put("moving_seconds", rounded(details.movingSeconds()));
+        values.put("elevation_loss_meters", details.elevationLossMeters());
+        values.put("min_elevation_meters", details.minElevationMeters());
+        values.put("max_elevation_meters", details.maxElevationMeters());
+        values.put("avg_speed_mps", details.averageSpeed());
+        values.put("max_speed_mps", details.maxSpeed());
+        values.put("steps", rounded(details.steps()));
+        values.put("training_load", details.trainingLoad());
+        for (int zone = 1; zone <= 5; zone++) {
+            List<Double> zones = details.heartRateZoneSeconds();
+            values.put("hr_zone_" + zone + "_seconds", zones.size() < zone ? null : rounded(zones.get(zone - 1)));
+        }
+        return values;
+    }
+
+    private static Map<String, Object> values(Split split) {
+        Map<String, Object> values = new HashMap<>();
+        values.put("split_type", split.type());
+        values.put("split_count", split.count());
+        values.put("duration", split.durationSeconds());
+        values.put("distance", split.distanceMeters());
+        values.put("ascent", split.ascentMeters());
+        values.put("descent", split.descentMeters());
+        values.put("max_speed", split.maxSpeed());
+        return values;
+    }
+
+    private static Activity toActivity(ResultSet row, List<Split> splits) throws SQLException {
+        Instant startedAt = instant(row, "started_at");
+        LocalDateTime startedLocal = row.getObject("started_local", LocalDateTime.class);
         return new Activity(
                 row.getString("external_id"),
                 row.getString("name"),
                 row.getString("activity_type"),
-                instant(row, "started_at"),
+                startedAt,
+                startedLocal != null ? startedLocal : LocalDateTime.ofInstant(startedAt, ZoneOffset.UTC),
                 number(row, "duration_seconds"),
                 number(row, "distance_meters"),
                 number(row, "elevation_gain_meters"),
                 number(row, "calories"),
                 number(row, "avg_heart_rate"),
-                number(row, "max_heart_rate"));
+                number(row, "max_heart_rate"),
+                toDetails(row),
+                splits);
+    }
+
+    private static Details toDetails(ResultSet row) throws SQLException {
+        List<Double> zones = new ArrayList<>();
+        for (int zone = 1; zone <= 5; zone++) {
+            zones.add(number(row, "hr_zone_" + zone + "_seconds"));
+        }
+        return new Details(
+                row.getString("location"),
+                number(row, "elapsed_seconds"),
+                number(row, "moving_seconds"),
+                number(row, "elevation_loss_meters"),
+                number(row, "min_elevation_meters"),
+                number(row, "max_elevation_meters"),
+                number(row, "avg_speed_mps"),
+                number(row, "max_speed_mps"),
+                number(row, "steps"),
+                number(row, "training_load"),
+                zones.stream().anyMatch(Objects::isNull) ? List.of() : List.copyOf(zones));
+    }
+
+    private static Split toSplit(ResultSet row) throws SQLException {
+        return new Split(
+                row.getString("split_type"),
+                row.getInt("split_count"),
+                number(row, "duration_seconds"),
+                number(row, "distance_meters"),
+                number(row, "ascent_meters"),
+                number(row, "descent_meters"),
+                number(row, "max_speed_mps"));
     }
 
     private static Integer rounded(Double value) {

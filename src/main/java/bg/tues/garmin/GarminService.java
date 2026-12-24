@@ -16,14 +16,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
-/** Copies activities from Garmin to the database and reads them from there. */
+/** Copies activities from Garmin to the database. */
 @Service
 public class GarminService {
 
     private static final Logger log = LoggerFactory.getLogger(GarminService.class);
     private static final int RECENT_DAYS = 30;
     private static final int PAGE_SIZE = 50;
-    private static final int SHOWN_ACTIVITIES = 100;
+    private static final LocalDate FULL_HISTORY = LocalDate.of(2000, 1, 1);
     private static final Pattern KEY_FORMAT = Pattern.compile("[A-Za-z0-9._~+/=:-]{1,4096}");
 
     private final GarminClient client;
@@ -41,28 +41,28 @@ public class GarminService {
     }
 
     /** Reads only the database, so it is fast and works without internet. */
-    public synchronized Result savedActivities() {
-        return result(apiKey.isEmpty() ? State.NO_KEY : State.READY);
+    public synchronized Status status() {
+        return status(apiKey.isEmpty() ? State.NO_KEY : State.READY);
     }
 
     /** Copies new and changed activities from Garmin to the database. */
-    public synchronized Result sync() {
+    public synchronized Status sync() {
         if (apiKey.isEmpty()) {
-            return result(State.NO_KEY);
+            return status(State.NO_KEY);
         }
         return handleErrors(() -> {
             Instant now = Instant.now();
             LocalDate today = LocalDate.now();
             repository.saveSync(download(firstDay(repository.findLastSync(), today), today), now);
-            return result(State.READY);
+            return status(State.READY);
         });
     }
 
     /** Checks a new key with Garmin, saves it only if Garmin accepts it, and starts a sync. */
-    public synchronized Result changeKey(String newKey) {
+    public synchronized Status changeKey(String newKey) {
         String key = newKey == null ? "" : newKey.strip();
         if (!KEY_FORMAT.matcher(key).matches()) {
-            return result(State.KEY_REJECTED);
+            return status(State.KEY_REJECTED);
         }
         return handleErrors(() -> {
             String newToken = client.requestToken(key);
@@ -73,28 +73,27 @@ public class GarminService {
         });
     }
 
-    private Result result(State state) {
-        return new Result(state, repository.findNewest(SHOWN_ACTIVITIES), repository.count(),
-                repository.findLastSync().orElse(null));
+    private Status status(State state) {
+        return new Status(state, repository.count(), repository.findLastSync().orElse(null));
     }
 
-    private Result handleErrors(Supplier<Result> action) {
+    private Status handleErrors(Supplier<Status> action) {
         try {
             return action.get();
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
-            return result(State.KEY_REJECTED);
+            return status(State.KEY_REJECTED);
         } catch (HttpClientErrorException.TooManyRequests e) {
-            return result(State.RATE_LIMITED);
+            return status(State.RATE_LIMITED);
         } catch (RestClientException e) {
             log.warn("Garmin request failed: {}", e.getClass().getSimpleName());
-            return result(State.UNAVAILABLE);
+            return status(State.UNAVAILABLE);
         }
     }
 
-    /** The first sync reads one year. Later syncs read 30 days, or more after a long break. */
+    /** The first sync reads everything. Later syncs read 30 days, or more after a long break. */
     private static LocalDate firstDay(Optional<Instant> lastSync, LocalDate today) {
         if (lastSync.isEmpty()) {
-            return today.minusYears(1);
+            return FULL_HISTORY;
         }
         LocalDate dayBeforeLastSync = LocalDate.ofInstant(lastSync.get(), ZoneId.systemDefault()).minusDays(1);
         LocalDate recent = today.minusDays(RECENT_DAYS);
@@ -136,7 +135,6 @@ public class GarminService {
 
     public enum State { NO_KEY, READY, KEY_REJECTED, RATE_LIMITED, UNAVAILABLE }
 
-    /** The saved activities stay visible, also when Garmin does not answer. */
-    public record Result(State state, List<Activity> activities, int total, Instant lastSyncedAt) {
+    public record Status(State state, int total, Instant lastSyncedAt) {
     }
 }

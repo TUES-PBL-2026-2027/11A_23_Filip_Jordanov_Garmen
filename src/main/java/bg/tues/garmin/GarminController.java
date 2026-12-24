@@ -16,19 +16,19 @@ public class GarminController {
         this.service = service;
     }
 
-    @GetMapping("/api/garmin/activities")
-    public GarminService.Result activities() {
-        return service.savedActivities();
+    @GetMapping("/api/garmin/status")
+    public GarminService.Status status() {
+        return service.status();
     }
 
     @PostMapping(path = "/api/garmin/sync", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public GarminService.Result sync() {
+    public GarminService.Status sync() {
         return service.sync();
     }
 
     /** Accepts only JSON, so a form on another website cannot send a key here. */
     @PutMapping(path = "/api/garmin/key", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public GarminService.Result saveKey(@RequestBody KeyRequest request) {
+    public GarminService.Status saveKey(@RequestBody KeyRequest request) {
         return service.changeKey(request.key());
     }
 
