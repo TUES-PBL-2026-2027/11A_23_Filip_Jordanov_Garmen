@@ -23,6 +23,8 @@ public class SecurityConfig {
                         .anyRequest().permitAll())
                 // The page sends a secret token with every change, so another website cannot do it.
                 .csrf(csrf -> csrf.spa())
+                // Spring would save each refused request in a new session, but the pages do not use this.
+                .requestCache(cache -> cache.disable())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .logout(logout -> logout

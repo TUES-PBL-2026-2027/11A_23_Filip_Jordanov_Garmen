@@ -8,6 +8,7 @@ import bg.tues.garmin.AccountService.SignUp;
 import bg.tues.garmin.GarminService.State;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,11 +29,16 @@ public class AccountController {
     private final AccountService service;
     private final AccountRepository accounts;
     private final SignInSession signIns;
+    private final ProtectionService protection;
+    private final AttemptLimit limit;
 
-    public AccountController(AccountService service, AccountRepository accounts, SignInSession signIns) {
+    public AccountController(AccountService service, AccountRepository accounts, SignInSession signIns,
+            ProtectionService protection, AttemptLimit limit) {
         this.service = service;
         this.accounts = accounts;
         this.signIns = signIns;
+        this.protection = protection;
+        this.limit = limit;
     }
 
     public record Options(boolean savedKey) {
@@ -54,8 +60,11 @@ public class AccountController {
     public record NameRequest(String firstName) {
     }
 
-    /** @param problem null when everything worked */
-    public record Result(Problem problem) {
+    /**
+     * @param problem null when everything worked
+     * @param recoveryCode shown once, or null when there is a problem
+     */
+    public record Result(Problem problem, String recoveryCode) {
     }
 
     public record Profile(String email, String firstName) {
@@ -90,19 +99,25 @@ public class AccountController {
             return ResponseEntity.status(HttpStatus.CONFLICT).build(); // the key step is missing or too old
         }
         SignUp result = service.finishSignUp(newUser, body.email(), body.firstName(), body.password());
-        if (result.userId() != null) {
-            request.getSession().removeAttribute(NEW_USER);
-            signIns.start(result.userId(), true, request, response);
+        if (result.userId() == null) {
+            return ResponseEntity.ok(new Result(result.problem(), null));
         }
-        return ResponseEntity.ok(new Result(result.problem()));
+        request.getSession().removeAttribute(NEW_USER);
+        signIns.start(result.userId(), true, request, response);
+        return ResponseEntity.ok(new Result(null, protection.createRecoveryCode(result.userId())));
     }
 
     @PostMapping("/api/signin")
     public ResponseEntity<Void> signIn(@RequestBody SignInRequest body,
             @RequestParam(defaultValue = "false") boolean remember, HttpServletRequest request,
             HttpServletResponse response) {
+        String who = "signin:" + (body.email() == null ? "" : body.email().strip().toLowerCase(Locale.ROOT));
+        if (!limit.start(who)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
         return service.signIn(body.email(), body.password())
                 .map(account -> {
+                    limit.clear(who);
                     signIns.start(account.id(), remember, request, response);
                     return ResponseEntity.noContent().<Void>build();
                 })

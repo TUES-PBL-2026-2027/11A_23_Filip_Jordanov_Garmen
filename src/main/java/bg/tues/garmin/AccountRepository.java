@@ -41,6 +41,24 @@ public class AccountRepository {
         jdbc.sql("UPDATE users SET first_name = ? WHERE id = ?").params(firstName, userId).update();
     }
 
+    public void savePassword(long userId, String passwordHash) {
+        jdbc.sql("UPDATE users SET password_hash = ? WHERE id = ?").params(passwordHash, userId).update();
+    }
+
+    public void saveRecoveryHash(long userId, byte[] hash) {
+        jdbc.sql("UPDATE users SET recovery_hash = ? WHERE id = ?").params(hash, userId).update();
+    }
+
+    public Optional<byte[]> findRecoveryHash(long userId) {
+        return jdbc.sql("SELECT recovery_hash FROM users WHERE id = ? AND recovery_hash IS NOT NULL")
+                .param(userId).query((row, number) -> row.getBytes(1)).optional();
+    }
+
+    /** The database deletes everything else that belongs to the user. */
+    public void delete(long userId) {
+        jdbc.sql("DELETE FROM users WHERE id = ?").param(userId).update();
+    }
+
     public void saveGarminKey(long userId, byte[] encryptedKey) {
         jdbc.sql("""
                 INSERT INTO data_connections (user_id, source, encrypted_api_key) VALUES (?, 'GARMIN', ?)

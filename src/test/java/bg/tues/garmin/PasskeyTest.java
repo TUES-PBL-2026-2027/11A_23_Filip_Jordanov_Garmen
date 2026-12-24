@@ -32,6 +32,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 class PasskeyTest {
 
+    private static final String PASSWORD = "{\"password\": \"long enough\"}";
+
     @Container
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
@@ -113,6 +115,7 @@ class PasskeyTest {
         browser.send("/api/signin/passkey", "{\"id\": \"AAAA\", \"rawId\": \"AAAA\", \"type\": \"public-key\", \"response\": {}}")
                 .andExpect(status().is4xxClientError());
         browser.send("/api/signin/passkey", "{}").andExpect(status().is4xxClientError());
+        anna.send("/api/protection/confirm", PASSWORD);
         anna.send("/api/passkeys/options", "");
         anna.send("/api/passkeys", "{}").andExpect(status().is4xxClientError());
     }
@@ -143,6 +146,31 @@ class PasskeyTest {
     }
 
     @Test
+    void addingAPasskeyNeedsThePassword() throws Exception {
+        anna.send("/api/passkeys/options", "").andExpect(status().isForbidden());
+        anna.send("/api/protection/confirm", "{\"password\": \"wrong password\"}")
+                .andExpect(jsonPath("$.result").value("WRONG"));
+        anna.send("/api/passkeys/options", "").andExpect(status().isForbidden());
+
+        add(anna, device);
+    }
+
+    @Test
+    void aPasskeyReplacesAForgottenPassword() throws Exception {
+        add(anna, device);
+        var browser = new Browser(web);
+        browser.send("/api/signin/passkey", answerSignIn(browser, device)).andExpect(status().isNoContent());
+        browser.read("/api/protection").andExpect(jsonPath("$.needsPassword").value(false));
+
+        browser.send("/api/protection/password", "{\"newPassword\": \"new password\"}")
+                .andExpect(jsonPath("$.result").value("DONE"));
+
+        new Browser(web).send("/api/signin", "{\"email\": \"anna@example.com\", \"password\": \"new password\"}")
+                .andExpect(status().isNoContent());
+        anna.read("/api/profile").andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void namesTheDevice() {
         assertThat(PasskeyService.name(AuthenticatorAttachment.PLATFORM, "Mozilla/5.0 (iPhone; CPU iPhone OS)")).isEqualTo("iPhone");
         assertThat(PasskeyService.name(null, "Mozilla/5.0 (Linux; Android 16)")).isEqualTo("Android");
@@ -169,6 +197,7 @@ class PasskeyTest {
     }
 
     private String answerAdding(Browser browser, ClientPlatform device) throws Exception {
+        browser.send("/api/protection/confirm", PASSWORD).andExpect(jsonPath("$.result").value("DONE"));
         String options = text(browser, "/api/passkeys/options");
         var answer = device.create(converter.getJsonConverter().readValue(options, PublicKeyCredentialCreationOptions.class));
         return """

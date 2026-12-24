@@ -89,6 +89,11 @@ public class GarminService {
                         page.get().activities().stream().map(Activity::id).filter(Objects::nonNull).toList());
     }
 
+    /** Removes the access token of a deleted user. */
+    public void forget(long userId) {
+        tokens.remove(userId);
+    }
+
     private Status status(long userId, State state) {
         return new Status(state, accounts.find(userId).firstName(), repository.count(userId),
                 repository.findLastSync(userId).orElse(null));

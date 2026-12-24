@@ -43,12 +43,16 @@ public class PasskeyController {
         return service.find(user.id());
     }
 
+    /** A passkey opens the account, so somebody at an open computer must not be able to add one. */
     @PostMapping("/api/passkeys/options")
-    public PublicKeyCredentialCreationOptions startAdding(@AuthenticationPrincipal SignedInUser user,
-            HttpSession session) {
+    public ResponseEntity<PublicKeyCredentialCreationOptions> startAdding(@AuthenticationPrincipal SignedInUser user,
+            HttpServletRequest request) {
+        if (!signIns.isConfirmed(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         PublicKeyCredentialCreationOptions options = service.startAdding(user.id());
-        session.setAttribute(ADDING, options);
-        return options;
+        request.getSession().setAttribute(ADDING, options);
+        return ResponseEntity.ok(options);
     }
 
     @PostMapping("/api/passkeys")
@@ -82,6 +86,7 @@ public class PasskeyController {
             var account = service.finishSignIn(options, answer);
             if (account.isPresent()) {
                 signIns.start(account.get().id(), remember, request, response);
+                signIns.confirm(request);
                 return ResponseEntity.noContent().build();
             }
         }

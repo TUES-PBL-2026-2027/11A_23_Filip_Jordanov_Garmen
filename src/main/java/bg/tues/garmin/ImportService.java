@@ -4,8 +4,6 @@ import bg.tues.garmin.Duplicates.Answer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -151,11 +149,6 @@ public class ImportService {
     }
 
     private static String id(byte[] content, int index) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(content);
-            return "file-" + HexFormat.of().formatHex(hash, 0, 10) + (index == 0 ? "" : "-" + index);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // every Java has SHA-256
-        }
+        return "file-" + HexFormat.of().formatHex(Hashes.sha256(content), 0, 10) + (index == 0 ? "" : "-" + index);
     }
 }

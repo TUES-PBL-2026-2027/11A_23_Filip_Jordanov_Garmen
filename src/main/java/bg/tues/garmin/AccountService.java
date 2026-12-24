@@ -122,7 +122,7 @@ public class AccountService {
         return accounts.findByEmail(email).isPresent() ? Problem.EMAIL_TAKEN : null;
     }
 
-    private static boolean isPasswordLength(String password) {
+    static boolean isPasswordLength(String password) {
         return password != null && password.length() >= SHORTEST_PASSWORD
                 && password.getBytes(StandardCharsets.UTF_8).length <= LONGEST_PASSWORD_BYTES;
     }
