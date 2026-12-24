@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Race – Kinora</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-sport="RACE">
+    <header class="hero one band">
+        <div class="row">
+            <h1>Race</h1>
+            <a class="button push" href="profile.html">Profile and gear</a>
+        </div>
+        <nav class="tabs" aria-label="Sport">
+            <a class="button" href="./?sport=SKIING" data-sport="SKIING">Skiing</a>
+            <a class="button" href="./?sport=CYCLING" data-sport="CYCLING">Cycling</a>
+            <a class="button" href="./?sport=ALL" data-sport="ALL">All activities</a>
+            <a class="button" href="my.html" data-sport="MINE">My dashboard</a>
+            <a class="button" href="race.html" data-sport="RACE" aria-current="page">Race</a>
+        </nav>
+    </header>
+    <main class="band">
+        <p id="message" role="status"></p>
+
+        <section id="outside" hidden>
+            <h2>Race your friends</h2>
+            <p>Your group sees your nickname, weekly training time and climb, medals, and best weeks. Nothing else. You can leave at any time. <a href="privacy.html">Privacy</a></p>
+            <div id="join-box">
+                <form id="join">
+                    <h3>Join a group</h3>
+                    <label>Invite code<input name="code" maxlength="8" autocomplete="off" required></label>
+                    <label>Your nickname<input name="nickname" minlength="2" maxlength="20" required></label>
+                    <button class="main">Join</button>
+                </form>
+                <form id="create">
+                    <h3>Start a group</h3>
+                    <label>Your nickname<input name="nickname" minlength="2" maxlength="20" required></label>
+                    <button>Create a group</button>
+                </form>
+            </div>
+        </section>
+
+        <section id="inside" hidden>
+            <div class="row">
+                <span>Invite code <code id="code" class="code"></code></span>
+                <button id="copy" type="button">Copy</button>
+                <button id="leave" class="push" type="button">Leave the group</button>
+            </div>
+            <p id="rule" class="muted small"></p>
+
+            <h2 id="this-week-title">This week</h2>
+            <div class="rankings">
+                <div><h3>Training time</h3><div id="time"></div></div>
+                <div><h3>Climb</h3><div id="climb"></div></div>
+            </div>
+
+            <details class="more">
+                <summary>Last week</summary>
+                <div class="rankings">
+                    <div><h3>Training time</h3><div id="last-time"></div></div>
+                    <div><h3>Climb</h3><div id="last-climb"></div></div>
+                </div>
+            </details>
+
+            <h2>Profiles</h2>
+            <ul id="people" class="people"></ul>
+        </section>
+    </main>
+
+    <script src="common.js"></script>
+    <script src="scenery.js"></script>
+    <script src="race.js"></script>
+</body>
+</html>

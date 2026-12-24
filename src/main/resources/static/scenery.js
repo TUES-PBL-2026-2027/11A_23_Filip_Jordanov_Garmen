@@ -7,6 +7,10 @@ const forest = Array.from({ length: 46 }, (_, i) =>
     pine(i * 36 - 10, 612 - 22 * Math.sin(i * 0.45), 74 + 34 * Math.abs(Math.sin(i * 2.3)))).join(" ");
 
 const landscapes = {
+    RACE: `
+        <circle fill="var(--sun)" cx="1300" cy="140" r="54"/>
+        <path fill="var(--far)" d="M0 480 L320 420 L560 300 L700 300 L700 380 L860 380 L860 230 L1020 230 L1020 340 L1160 340 L1300 440 L1600 400 V600 H0 Z"/>
+        <path fill="var(--near)" d="M0 530 C260 470 520 560 820 500 S1340 450 1600 500 V600 H0 Z"/>`,
     SKIING: `
         <path fill="var(--far)" d="M0 470 L150 380 L260 430 L420 330 L560 410 L690 350 L830 420 L960 300 L1040 350 L1210 120 L1340 280 L1420 220 L1600 380 V600 H0 Z"/>
         <path fill="var(--snow)" d="M1210 120 L1136 220 L1172 206 L1200 244 L1234 202 L1272 232 L1282 208 Z M1420 220 L1366 260 L1398 254 L1418 278 L1444 252 L1476 270 Z"/>

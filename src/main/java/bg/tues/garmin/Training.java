@@ -81,7 +81,7 @@ public record Training(
     }
 
     /** A boat with a motor is not training. */
-    private static boolean isTraining(Activity activity) {
+    static boolean isTraining(Activity activity) {
         return activity.durationSeconds() >= SHORTEST_SECONDS && !activity.type().startsWith("boating");
     }
 

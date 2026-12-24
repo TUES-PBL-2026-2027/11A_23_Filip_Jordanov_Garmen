@@ -111,11 +111,15 @@ final class Trophies {
                 best("Highest point", list, HIGHEST_POINT, Unit.METERS));
     }
 
+    static boolean hasMotor(Activity activity) {
+        return containsOneOf(activity.type(), "moto", "snowmobil", "driving", "atv", "flying");
+    }
+
     /** A boat or a motor would win against real sport, so they do not compete for distance, speed and climb. */
     static List<Activity> onLand(List<Activity> list) {
         return list.stream()
                 .filter(activity -> kindOf(activity) != Kind.WATER)
-                .filter(activity -> !containsOneOf(activity.type(), "moto", "snowmobil", "driving", "atv", "flying"))
+                .filter(activity -> !hasMotor(activity))
                 .toList();
     }
 

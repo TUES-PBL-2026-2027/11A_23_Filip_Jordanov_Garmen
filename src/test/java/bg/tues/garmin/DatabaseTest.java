@@ -67,7 +67,7 @@ class DatabaseTest {
     void createsTablesOnStart() {
         assertThat(repository.findTables())
                 .containsExactly("activities", "activity_gear", "activity_routes", "activity_splits", "activity_weather", "cards",
-                        "daily_health", "data_connections", "failed_attempts", "gear", "goals", "spring_session", "spring_session_attributes", "user_credentials", "users");
+                        "daily_health", "data_connections", "failed_attempts", "gear", "goals", "race_groups", "race_members", "spring_session", "spring_session_attributes", "user_credentials", "users");
     }
 
     @Test
