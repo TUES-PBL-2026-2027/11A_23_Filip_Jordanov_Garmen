@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# First run only: create .env with a random database password.
+# First run only: create the private .env file with a random database password.
 if [ ! -f .env ]; then
-    (umask 077 && echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
-    echo "Created .env with a random database password."
+    (umask 077 && printf 'DB_PASSWORD=%s\n\n# The app saves your Garmin API key here.\nGARMIN_API_KEY=\n' "$(openssl rand -hex 24)" > .env)
+    echo "Created .env. Enter your Garmin API key on the page."
 fi
 
 docker compose up -d --wait

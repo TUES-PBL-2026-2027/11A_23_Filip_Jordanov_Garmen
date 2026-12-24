@@ -25,6 +25,7 @@ replay_pid*
 
 # Secrets
 .env
+.env.*.tmp
 
 # Build output
 target/
