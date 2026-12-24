@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Sign-up has two steps: first the API key, then the email and the password. */
@@ -73,6 +74,13 @@ public class AccountController {
         }
         request.getSession().setAttribute(NEW_USER, step.newUser());
         return new KeyResult(step.state(), step.newUser().firstName());
+    }
+
+    /** A user without a Garmin watch adds activities from files. */
+    @PostMapping("/api/signup/without-garmin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withoutGarmin(HttpServletRequest request) {
+        request.getSession().setAttribute(NEW_USER, NewUser.WITHOUT_GARMIN);
     }
 
     @PostMapping("/api/signup/account")

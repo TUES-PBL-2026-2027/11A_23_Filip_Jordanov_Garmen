@@ -18,6 +18,6 @@ public enum Category {
     private static boolean isCycling(String type) {
         return !type.startsWith("moto")
                 && (type.contains("cycling") || type.contains("biking") || type.contains("bike")
-                        || type.contains("mtb") || type.equals("bmx") || type.equals("virtual_ride"));
+                        || type.contains("mtb") || type.equals("cyclocross") || type.equals("bmx") || type.equals("virtual_ride"));
     }
 }

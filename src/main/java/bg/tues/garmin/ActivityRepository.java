@@ -56,6 +56,25 @@ public class ActivityRepository {
             ON CONFLICT (activity_id, split_type) DO NOTHING
             """;
 
+    /**
+     * Two recordings that share more than half of the longer one are the same activity.
+     * A watch and a phone never start and stop in the same second.
+     */
+    private static final String SAME_TIME = """
+             extract(epoch FROM least(started_at + greatest(duration_seconds, elapsed_seconds, 1) * interval '1 second',
+                    :started_at + :seconds * interval '1 second') - greatest(started_at, :started_at))
+                > 0.5 * greatest(duration_seconds, elapsed_seconds, 1, :seconds)
+            """;
+
+    /** The activity from the file becomes the one from Garmin, so its notes, gear, and own name stay. */
+    private static final String REPLACE_FILE = """
+            UPDATE activities SET connection_id = :connection_id, external_id = :external_id
+            WHERE id = (SELECT id FROM activities WHERE connection_id = :files AND
+            """ + SAME_TIME + """
+                ORDER BY started_at LIMIT 1)
+            AND NOT EXISTS (SELECT 1 FROM activities WHERE connection_id = :connection_id AND external_id = :external_id)
+            """;
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
 
@@ -69,6 +88,46 @@ public class ActivityRepository {
     public void saveSync(long userId, List<Activity> activities, Instant syncedAt) {
         long connectionId = jdbc.queryForObject(
                 "SELECT id FROM data_connections WHERE user_id = ? AND source = 'GARMIN'", Long.class, userId);
+        jdbc.queryForList("SELECT id FROM data_connections WHERE user_id = ? AND source = 'FILE' FOR UPDATE",
+                Long.class, userId).forEach(files -> named.batchUpdate(REPLACE_FILE, activities.stream()
+                        .map(activity -> key(connectionId, activity).addValue("files", files)
+                                .addValues(time(activity)))
+                        .toArray(MapSqlParameterSource[]::new)));
+        save(connectionId, activities);
+        jdbc.update("UPDATE data_connections SET last_synced_at = ? WHERE id = ?", utc(syncedAt), connectionId);
+    }
+
+    /** Saves an activity from a file. If the user already has it, returns its id and changes nothing. */
+    @Transactional
+    public Optional<String> saveFromFile(long userId, Activity activity) {
+        // This also locks the row, so two uploads at the same time cannot add the same activity.
+        long connectionId = jdbc.queryForObject("""
+                INSERT INTO data_connections (user_id, source) VALUES (?, 'FILE')
+                ON CONFLICT (user_id, source) DO UPDATE SET source = EXCLUDED.source RETURNING id
+                """, Long.class, userId);
+        Optional<String> known = findSameTime(userId, activity);
+        if (known.isEmpty()) {
+            save(connectionId, List.of(activity));
+        }
+        return known;
+    }
+
+    /** Finds an activity of the user, from any source, that took place at the same time. */
+    public Optional<String> findSameTime(long userId, Activity activity) {
+        return named.queryForList("SELECT external_id FROM activities WHERE" + OF_USER + "AND" + SAME_TIME
+                + "ORDER BY started_at LIMIT 1", new MapSqlParameterSource("user", userId).addValues(time(activity)),
+                String.class).stream().findFirst();
+    }
+
+    /** Returns false when the user has no such activity from a file. */
+    public boolean deleteFromFile(long userId, String activityId) {
+        return jdbc.update("""
+                DELETE FROM activities WHERE external_id = ? AND connection_id =
+                    (SELECT id FROM data_connections WHERE user_id = ? AND source = 'FILE')
+                """, activityId, userId) > 0;
+    }
+
+    private void save(long connectionId, List<Activity> activities) {
         var rows = new ArrayList<MapSqlParameterSource>();
         var splits = new ArrayList<MapSqlParameterSource>();
         for (Activity activity : activities) {
@@ -80,7 +139,6 @@ public class ActivityRepository {
         named.batchUpdate(SAVE_ACTIVITY, rows.toArray(MapSqlParameterSource[]::new));
         named.batchUpdate(DELETE_SPLITS, rows.toArray(MapSqlParameterSource[]::new));
         named.batchUpdate(SAVE_SPLIT, splits.toArray(MapSqlParameterSource[]::new));
-        jdbc.update("UPDATE data_connections SET last_synced_at = ? WHERE id = ?", utc(syncedAt), connectionId);
     }
 
     /** Reads all activities, newest first. */
@@ -124,6 +182,12 @@ public class ActivityRepository {
 
     private static MapSqlParameterSource key(long connectionId, Activity activity) {
         return new MapSqlParameterSource("connection_id", connectionId).addValue("external_id", activity.id());
+    }
+
+    private static Map<String, Object> time(Activity activity) {
+        Double elapsed = activity.details().elapsedSeconds();
+        double seconds = Math.max(1, Math.max(activity.durationSeconds(), elapsed == null ? 0 : elapsed));
+        return Map.of("started_at", utc(activity.startedAt()), "seconds", seconds);
     }
 
     private static Map<String, Object> values(Activity activity) {

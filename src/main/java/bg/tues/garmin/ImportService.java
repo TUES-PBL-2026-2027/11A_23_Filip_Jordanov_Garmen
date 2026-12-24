@@ -1,0 +1,146 @@
+package bg.tues.garmin;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.springframework.stereotype.Service;
+
+/** Adds activities from GPX and FIT files. The files themselves are not saved. */
+@Service
+public class ImportService {
+
+    static final int LARGEST_FILE = 20 * 1024 * 1024;
+    /** A small ZIP file can become huge, so all its files together have a limit too. */
+    static final int LARGEST_CONTENT = 60 * 1024 * 1024;
+
+    private static final Instant EARLIEST = Instant.parse("1980-01-01T00:00:00Z");
+    private static final double LONGEST_SECONDS = Duration.ofDays(60).toSeconds();
+
+    private final ActivityRepository repository;
+
+    public ImportService(ActivityRepository repository) {
+        this.repository = repository;
+    }
+
+    public enum Status { ADDED, KNOWN, NEEDS_TYPE, NO_ACTIVITY, UNREADABLE }
+
+    /**
+     * What happened to one activity, or to a file without one.
+     *
+     * @param id the new activity, or the one that was there before
+     * @param part sent back with a type when the status is NEEDS_TYPE
+     */
+    public record Result(Status status, String id, String part, String name, String type, LocalDate day) {
+
+        static Result of(Status status) {
+            return new Result(status, null, null, null, null, null);
+        }
+    }
+
+    /**
+     * @param type the user's own choice, or null to use the kind from the file
+     * @param part only this activity of the file, or null for all
+     */
+    public List<Result> add(long userId, byte[] file, String type, String part, ZoneId zone) {
+        List<Result> results = new ArrayList<>();
+        try {
+            open(file, new int[] {LARGEST_CONTENT}, content -> {
+                List<FileActivity> found = read(content);
+                if (found.isEmpty()) {
+                    results.add(Result.of(Status.NO_ACTIVITY));
+                }
+                for (int i = 0; i < found.size(); i++) {
+                    String id = id(content, i);
+                    if (part == null || part.equals(id)) {
+                        results.add(add(userId, id, found.get(i), type, zone));
+                    }
+                }
+            });
+        } catch (IOException | UnreadableFileException e) {
+            results.add(Result.of(Status.UNREADABLE)); // the activities before the problem stay
+        }
+        return results.isEmpty() ? List.of(Result.of(Status.NO_ACTIVITY)) : results;
+    }
+
+    private Result add(long userId, String id, FileActivity found, String type, ZoneId zone) {
+        String chosen = type != null ? type : found.type();
+        Activity activity = found.toActivity(id, chosen == null ? "other" : chosen, zone);
+        if (activity.startedAt().isBefore(EARLIEST) || activity.startedAt().isAfter(Instant.now().plusSeconds(86_400))
+                || activity.durationSeconds() < 1 || activity.details().elapsedSeconds() > LONGEST_SECONDS) {
+            return Result.of(Status.UNREADABLE);
+        }
+        Optional<String> known = chosen == null ? repository.findSameTime(userId, activity)
+                : repository.saveFromFile(userId, activity);
+        Status status = known.isPresent() ? Status.KNOWN : chosen == null ? Status.NEEDS_TYPE : Status.ADDED;
+        return new Result(status, status == Status.NEEDS_TYPE ? null : known.orElse(id), id, activity.name(),
+                chosen, activity.day());
+    }
+
+    private interface Reader {
+        void read(byte[] content);
+    }
+
+    /** Garmin puts a downloaded FIT file into a ZIP file. Strava sends .fit.gz and .gpx.gz files. */
+    private static void open(byte[] content, int[] bytesLeft, Reader reader) throws IOException {
+        if (startsWith(content, 0x1F, 0x8B)) {
+            try (var gzip = new GZIPInputStream(new ByteArrayInputStream(content))) {
+                reader.read(unpack(gzip, bytesLeft));
+            }
+        } else if (startsWith(content, 'P', 'K')) {
+            try (var zip = new ZipInputStream(new ByteArrayInputStream(content))) {
+                for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                    String name = entry.getName().toLowerCase(Locale.ROOT);
+                    if (name.endsWith(".gz")) {
+                        try (var gzip = new GZIPInputStream(new ByteArrayInputStream(unpack(zip, bytesLeft)))) {
+                            reader.read(unpack(gzip, bytesLeft));
+                        }
+                    } else if (name.endsWith(".fit") || name.endsWith(".gpx")) {
+                        reader.read(unpack(zip, bytesLeft));
+                    }
+                }
+            }
+        } else {
+            reader.read(content);
+        }
+    }
+
+    private static byte[] unpack(InputStream stream, int[] bytesLeft) throws IOException {
+        byte[] content = stream.readNBytes(bytesLeft[0] + 1);
+        bytesLeft[0] -= content.length;
+        if (bytesLeft[0] < 0) {
+            throw new UnreadableFileException("The unpacked file is too large");
+        }
+        return content;
+    }
+
+    private static List<FileActivity> read(byte[] content) {
+        return FitMessages.isFit(content) ? FitFile.read(content) : GpxFile.read(content);
+    }
+
+    private static boolean startsWith(byte[] content, int first, int second) {
+        return content.length > 1 && content[0] == (byte) first && content[1] == (byte) second;
+    }
+
+    private static String id(byte[] content, int index) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(content);
+            return "file-" + HexFormat.of().formatHex(hash, 0, 10) + (index == 0 ? "" : "-" + index);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Java has SHA-256
+        }
+    }
+}

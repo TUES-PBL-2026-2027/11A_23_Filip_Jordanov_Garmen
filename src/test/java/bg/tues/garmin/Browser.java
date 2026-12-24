@@ -34,6 +34,10 @@ class Browser {
         return perform(put(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    ResultActions upload(String path, byte[] file) throws Exception {
+        return perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_OCTET_STREAM).content(file));
+    }
+
     ResultActions remove(String path) throws Exception {
         return perform(delete(path).with(csrf()));
     }

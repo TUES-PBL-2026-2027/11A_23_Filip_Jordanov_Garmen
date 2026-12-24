@@ -38,8 +38,14 @@ public class AccountService {
         this.unusedHash = passwords.encode("no account");
     }
 
-    /** A new user between the key step and the password step. It waits in the session, so the key is encrypted. */
+    /**
+     * A new user between the key step and the password step. It waits in the session, so the key is encrypted.
+     *
+     * @param encryptedKey null for a user without Garmin
+     */
     public record NewUser(byte[] encryptedKey, String firstName, boolean ownsLocalData) implements Serializable {
+
+        static final NewUser WITHOUT_GARMIN = new NewUser(null, null, false);
     }
 
     /** @param newUser null when Garmin did not accept the key */
@@ -81,7 +87,9 @@ public class AccountService {
                 ? accounts.claimLocalUser(cleanEmail, cleanName, hash)
                 : Optional.empty();
         long userId = claimed.orElseGet(() -> accounts.create(cleanEmail, cleanName, hash));
-        accounts.saveGarminKey(userId, newUser.encryptedKey());
+        if (newUser.encryptedKey() != null) {
+            accounts.saveGarminKey(userId, newUser.encryptedKey());
+        }
         return new SignUp(userId, null);
     }
 
