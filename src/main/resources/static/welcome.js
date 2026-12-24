@@ -60,6 +60,17 @@ byId("signin").addEventListener("submit", event => {
     });
 });
 
+byId("passkey").addEventListener("click", () => submit(byId("signin"), async () => {
+    try {
+        await signInWithPasskey();
+        location.replace("./");
+    } catch (error) {
+        const problem = error.status === 401 ? "Kinora does not know this passkey. Use your password." : passkeyProblem(error);
+        if (problem) return problem;
+        throw error;
+    }
+}));
+
 byId("key-step").addEventListener("submit", event => {
     event.preventDefault();
     submit(event.target, checkKey);
@@ -78,6 +89,7 @@ byId("account-step").addEventListener("submit", event => {
     });
 });
 
+byId("passkey-part").hidden = !canUsePasskeys();
 drawScenery("SKIING");
 getJson("/api/signup/options").then(({ savedKey }) => {
     byId("saved-key").hidden = !savedKey;

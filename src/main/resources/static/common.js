@@ -23,6 +23,29 @@ function send(url, method, body) {
     });
 }
 
+/** A passkey needs a browser that can use the face, the fingerprint, or the PIN of the device. */
+const canUsePasskeys = () => "parseCreationOptionsFromJSON" in (window.PublicKeyCredential ?? {});
+
+/** The device creates a secret key and keeps it. Kinora gets only the public key. */
+async function addPasskey() {
+    const options = await send("/api/passkeys/options", "POST");
+    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
+    await send("/api/passkeys", "POST", await navigator.credentials.create({ publicKey }));
+}
+
+async function signInWithPasskey() {
+    const options = await send("/api/signin/passkey/options", "POST");
+    const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
+    await send("/api/signin/passkey", "POST", await navigator.credentials.get({ publicKey }));
+}
+
+/** The text for a problem that the user can understand, or nothing. */
+const passkeyProblem = error => ({
+    NotAllowedError: "The device stopped the check. Try again.",
+    InvalidStateError: "This device already has a passkey for your account.",
+    SecurityError: "Passkeys do not work on this address."
+})[error.name];
+
 const garminProblems = {
     NO_KEY: "Add your Garmin API key in your profile to see your activities.",
     KEY_REJECTED: "This Garmin key did not work. Check that you copied all of it, or create a new one.",

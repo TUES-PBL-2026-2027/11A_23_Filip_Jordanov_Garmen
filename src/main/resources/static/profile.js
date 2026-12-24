@@ -100,6 +100,42 @@ function showWeather(allowed) {
     }, allowed ? "Weather is off." : "Weather is on. Open an activity to see it.");
 }
 
+function toPasskey({ id, name, createdAt, lastUsedAt }) {
+    const item = element("li");
+    const row = element("div", "row");
+    const remove = element("button", "push", "Delete");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+        if (!confirm(`Delete the passkey “${name}”? You can still sign in with your password.`)) return;
+        attempt(async () => {
+            await send(`/api/passkeys/${id}`, "DELETE");
+            await loadPasskeys();
+        }, "Passkey deleted. You can also delete it in the settings of your device.");
+    });
+    row.append(element("strong", "", name),
+        element("span", "muted", `Added ${format.date(createdAt)}, last used ${format.date(lastUsedAt)}`), remove);
+    item.append(row);
+    return item;
+}
+
+async function loadPasskeys() {
+    const list = await getJson("/api/passkeys");
+    byId("passkeys").hidden = list.length === 0;
+    byId("passkeys").replaceChildren(...list.map(toPasskey));
+}
+
+byId("add-passkey").addEventListener("click", () => attempt(async () => {
+    if (!canUsePasskeys()) return "This browser cannot do this. Update it, or use another one.";
+    try {
+        await addPasskey();
+    } catch (error) {
+        const problem = passkeyProblem(error);
+        if (problem) return problem;
+        throw error;
+    }
+    await loadPasskeys();
+}, "Done. Next time, you can sign in without a password."));
+
 byId("cancel").addEventListener("click", () => editGear(null));
 
 byId("signout").addEventListener("click", () => attempt(async () => {
@@ -109,7 +145,7 @@ byId("signout").addEventListener("click", () => attempt(async () => {
 
 drawScenery("ALL");
 attempt(async () => {
-    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear()]);
+    const [profile, garmin, weather] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"), getJson("/api/profile/weather"), loadGear(), loadPasskeys()]);
     showWeather(weather.allowed);
     byId("name-form").elements.firstName.value = profile.firstName ?? "";
     byId("email").textContent = profile.email;

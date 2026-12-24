@@ -170,6 +170,7 @@ th[aria-sort="descending"] button::after { content: " ↓"; }
 .card { width: min(30rem, 100%); margin-top: 1.5rem; padding: 0.25rem 1.5rem 1.5rem; border-radius: 1rem; background: var(--page); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
 .hero .card #saved-key { border: 2px solid var(--ink); background: var(--page); font-weight: 600; }
 .fields { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.fields .fields { margin-top: 0; }
 .fields.wide { max-width: 34rem; }
 .fields h2, .fields h3 { font-size: 1.125rem; margin: 0; }
 .fields p { margin: 0; }

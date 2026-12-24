@@ -17,9 +17,13 @@
             </div>
 
             <form id="signin" class="fields">
+                <div id="passkey-part" class="fields" hidden>
+                    <button id="passkey" class="main" type="button">Sign in with Face ID, fingerprint, or PIN</button>
+                    <p class="small">First time? Sign in with your password, then add this in your profile.</p>
+                </div>
                 <label>Email <input name="email" type="email" autocomplete="username" required></label>
                 <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-                <button class="main">Sign in</button>
+                <button>Sign in with password</button>
             </form>
 
             <form id="key-step" class="fields" hidden>
