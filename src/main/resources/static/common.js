@@ -91,6 +91,23 @@ function figure(label, value) {
     return box;
 }
 
+/** The best three activities. Each place has its own row, and the first one is the biggest. */
+function places(unit, best, from) {
+    const list = element("ol", "places");
+    list.append(...best.map(({ value, activityId, activityName, type, day }, index) => {
+        const row = element("li");
+        const link = element("a");
+        link.href = activityUrl(activityId, from);
+        const result = element("span", "result");
+        result.append(element("strong", "", units[unit](value)),
+            element("span", "where", `${activityName ?? format.type(type)}, ${format.date(day)}`));
+        link.append(element("span", "medal", index + 1), result);
+        row.append(link);
+        return row;
+    }));
+    return list;
+}
+
 /** Shows a dash when Garmin did not send the value. */
 function show(value, formatter) {
     return value === null || value === undefined ? "–" : formatter(value);

@@ -49,22 +49,9 @@ function toGroup({ category, figures }) {
     return box;
 }
 
-/** One card with a row for each place. The first place is the biggest. */
 function toTrophy({ title, unit, best }) {
     const item = element("li");
-    const places = element("ol");
-    best.forEach(({ value, activityId, activityName, type, day }, index) => {
-        const row = element("li");
-        const link = element("a");
-        link.href = activityUrl(activityId, filters);
-        const result = element("span", "result");
-        result.append(element("strong", "", units[unit](value)),
-            element("span", "where", `${activityName ?? format.type(type)}, ${format.date(day)}`));
-        link.append(element("span", "medal", index + 1), result);
-        row.append(link);
-        places.append(row);
-    });
-    item.append(element("h3", "", title), places);
+    item.append(element("h3", "", title), places(unit, best, filters));
     return item;
 }
 
@@ -101,7 +88,7 @@ function showTimeline() {
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
 function showSport() {
     drawScenery(filters.sport);
-    for (const button of byId("sports").children) button.setAttribute("aria-pressed", button.dataset.sport === filters.sport);
+    for (const button of byId("sports").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.sport === filters.sport);
     const { categories } = sports[filters.sport];
     byId("category").hidden = categories.length < 2;
     menus.category.set([{ value: "", text: "All types" }, ...categories.map(value => ({ value, text: categoryNames[value] }))], filters.category);

@@ -19,7 +19,12 @@ const landscapes = {
     ALL: `
         <circle fill="var(--sun)" cx="1080" cy="300" r="118"/>
         <path fill="var(--far)" d="M0 430 L200 310 L340 390 L520 270 L720 410 L900 340 L1100 430 L1290 300 L1450 380 L1600 320 V600 H0 Z"/>
-        <path fill="var(--near)" d="${forest} M0 580 H1600 V600 H0 Z"/>`
+        <path fill="var(--near)" d="${forest} M0 580 H1600 V600 H0 Z"/>`,
+    MINE: `
+        <circle fill="var(--sun)" cx="1300" cy="150" r="58"/>
+        <path fill="var(--far)" d="M0 440 L180 300 L300 380 L470 230 L640 400 L820 310 L980 420 L1160 260 L1320 390 L1470 310 L1600 400 V600 H0 Z"/>
+        <path fill="var(--near)" d="M0 500 C160 450 330 470 520 500 S900 530 1080 490 S1440 440 1600 480 V600 H0 Z"/>
+        <path fill="none" stroke="var(--snow)" stroke-width="5" stroke-linecap="round" opacity="0.7" d="M620 556 H860 M700 576 H1010 M1090 552 H1230 M380 572 H520"/>`
 };
 
 function drawScenery(sport) {

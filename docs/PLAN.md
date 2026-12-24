@@ -93,6 +93,15 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Activities that do not count stay in the table, but not in the totals, trophies, and charts.
 - Garmin sends no lift data for bike rides, so a day in a bike park can show too much climbing.
 
+## My dashboard
+
+- The user builds this page from cards. A card shows one number, one chart, or a top 3.
+- For each card, the user chooses the activities, the measure, and the time.
+- The user can add, change, move, and remove cards. The limit is 30 cards.
+- The table `cards` keeps only these choices. Java calculates the numbers from the activities each time.
+- Skiing cards use seasons. All other cards use calendar years.
+- The page offers only choices that make sense. The server checks them again.
+
 ## Containers and delivery
 - The app has three parts: `frontend` (nginx with the pages), `backend` (Java API), and `database` (PostgreSQL). Each one runs in its own container.
 - Only the frontend is open to the computer. It sends `/api` requests to the backend.
