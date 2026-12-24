@@ -6,7 +6,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-/** One Garmin activity. A value is null when Garmin does not send it. */
+/**
+ * One Garmin activity. A value is null when Garmin does not send it.
+ *
+ * @param dayChoice the user's own choice whether this is a real day, or null if the app decides
+ */
 public record Activity(
         String id,
         String name,
@@ -20,7 +24,8 @@ public record Activity(
         Double averageHeartRate,
         Double maxHeartRate,
         Details details,
-        List<Split> splits) {
+        List<Split> splits,
+        Boolean dayChoice) {
 
     /** The database needs these values for every activity. */
     public boolean isComplete() {
@@ -40,7 +45,7 @@ public record Activity(
         return switch (category()) {
             case ALPINE -> split("SKI_RUN_SPLIT");
             case BACKCOUNTRY -> split("DESCENT_SPLIT");
-            case OTHER -> Optional.empty();
+            case CYCLING, OTHER -> Optional.empty();
         };
     }
 
@@ -54,6 +59,13 @@ public record Activity(
     /** Lift rides are not climbing, so an alpine day has no value. */
     public Double ownAscentMeters() {
         return category() == Category.ALPINE ? null : elevationGainMeters;
+    }
+
+    /** Skied down on an alpine day, climbed on all others. */
+    public Double verticalMeters() {
+        return category() == Category.ALPINE
+                ? runs().map(Split::descentMeters).orElse(details.elevationLossMeters())
+                : elevationGainMeters;
     }
 
     private Optional<Split> split(String splitType) {

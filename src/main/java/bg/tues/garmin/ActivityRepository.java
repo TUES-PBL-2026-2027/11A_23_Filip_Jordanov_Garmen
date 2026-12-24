@@ -108,6 +108,22 @@ public class ActivityRepository {
                 + LOCAL_CONNECTION + ")", (row, number) -> instant(row, "last_synced_at")).stream().findFirst();
     }
 
+    /** Saves the user's own choice. Returns false when the activity does not exist. */
+    public boolean saveDayChoice(String activityId, Boolean choice) {
+        return named.update("UPDATE activities SET counts_as_day = :choice::boolean WHERE external_id = :id"
+                + " AND connection_id = (" + LOCAL_CONNECTION + ")",
+                new MapSqlParameterSource("id", activityId).addValue("choice", choice)) > 0;
+    }
+
+    public void saveFirstName(String firstName) {
+        jdbc.update("UPDATE users SET first_name = ? WHERE email = ?", firstName, LOCAL_USER);
+    }
+
+    public Optional<String> findFirstName() {
+        return jdbc.queryForList("SELECT first_name FROM users WHERE first_name IS NOT NULL AND email = ?",
+                String.class, LOCAL_USER).stream().findFirst();
+    }
+
     private long createLocalConnection() {
         // "!" is not a valid password hash, so nobody can sign in as this user.
         jdbc.update("INSERT INTO users (email, password_hash) VALUES (?, '!') ON CONFLICT (lower(email)) DO NOTHING",
@@ -182,7 +198,8 @@ public class ActivityRepository {
                 number(row, "avg_heart_rate"),
                 number(row, "max_heart_rate"),
                 toDetails(row),
-                splits);
+                splits,
+                row.getObject("counts_as_day", Boolean.class));
     }
 
     private static Details toDetails(ResultSet row) throws SQLException {

@@ -7,11 +7,14 @@ import static org.mockito.Mockito.when;
 import bg.tues.garmin.Activity.Details;
 import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.ActivityRow.Sort;
-import bg.tues.garmin.Dashboard.Alpine;
-import bg.tues.garmin.Dashboard.Backcountry;
-import bg.tues.garmin.Dashboard.SeasonChoice;
+import bg.tues.garmin.Dashboard.Figure;
+import bg.tues.garmin.Dashboard.Group;
+import bg.tues.garmin.Dashboard.Peak;
+import bg.tues.garmin.Dashboard.Trophy;
 import bg.tues.garmin.Dashboard.TypeTime;
+import bg.tues.garmin.Dashboard.Unit;
 import bg.tues.garmin.Dashboard.Week;
+import bg.tues.garmin.Sport.Period;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -23,56 +26,105 @@ import org.junit.jupiter.api.Test;
 
 class DashboardServiceTest {
 
-    // Saturday 19 December 2026 has one alpine and two backcountry activities.
+    private static final LocalDate SATURDAY = LocalDate.parse("2026-12-19");
+
+    // One alpine day with a backcountry tour in two parts on the same day.
     private final Activity resort = activity("resort", "Borovets", "resort_skiing", "2026-12-19T11:00", 37000.0, 3600.0,
             new Split("SKI_RUN_SPLIT", 11, null, 23000.0, null, 4400.0, null),
             new Split("SKI_LIFT_SPLIT", 11, null, 14000.0, 3500.0, null, null));
-    private final Activity morningTour = activity("tour-1", "Samokov", "backcountry_skiing", "2026-12-19T07:00", 2500.0, 400.0);
+    private final Activity morningTour = activity("tour-1", "Samokov", "backcountry_skiing", "2026-12-19T07:00", 2500.0, 250.0);
     private final Activity eveningTour = activity("tour-2", "Samokov", "backcountry_skiing", "2026-12-19T17:00", 1500.0, 200.0);
-    private final Activity run = activity("run", "Sofia", "running", "2026-12-01T07:00", 5000.0, null);
+    private final Activity park = activity("park", "Sofia", "backcountry_skiing", "2026-12-03T17:00", 1500.0, 8.0);
     private final Activity oldTour = activity("old", "Vitosha", "backcountry_skiing", "2026-03-01T08:00", 9000.0, 1000.0);
+    private final Activity enduro = activity("enduro", "Trail", "enduro_mtb", "2026-08-22T09:00", 40000.0, 900.0);
+    private final Activity road = activity("road", "Road", "road_biking", "2026-10-31T09:00", 60000.0, 700.0);
+    private final Activity shop = activity("shop", "To the shop", "cycling", "2026-10-23T09:00", 2600.0, 40.0);
+    private final Activity run = activity("run", "Sofia", "running", "2026-12-01T07:00", 5000.0, null);
 
     private final ActivityRepository repository = mock(ActivityRepository.class);
     private final DashboardService service = new DashboardService(repository);
 
     @BeforeEach
     void saveActivities() {
-        when(repository.findAll()).thenReturn(List.of(eveningTour, resort, morningTour, run, oldTour));
+        save(eveningTour, resort, morningTour, park, run, road, shop, enduro, oldTour);
     }
 
     @Test
-    void countsEveryDayOnce() {
-        Dashboard dashboard = service.dashboard(null);
+    void countsOnlyRealSkiDaysAndEveryDayOnce() {
+        Dashboard dashboard = service.dashboard(Sport.SKIING, 2026);
 
-        assertThat(dashboard.skiDays()).isEqualTo(2);
-        assertThat(dashboard.alpine()).isEqualTo(new Alpine(1, 11, 23000.0));
-        assertThat(dashboard.backcountry()).isEqualTo(new Backcountry(2, 1600.0, 13000.0));
+        assertThat(dashboard.days()).isEqualTo(1);
+        assertThat(dashboard.activitiesNotCounted()).isEqualTo(1);
+        assertThat(dashboard.groups()).containsExactly(
+                new Group(Category.ALPINE, List.of(
+                        new Figure("days", 1, Unit.COUNT),
+                        new Figure("runs", 11, Unit.COUNT),
+                        new Figure("skied, without lifts", 23000.0, Unit.DISTANCE))),
+                new Group(Category.BACKCOUNTRY, List.of(
+                        new Figure("days", 1, Unit.COUNT),
+                        new Figure("climbed", 450.0, Unit.METERS),
+                        new Figure("whole tours", 4000.0, Unit.DISTANCE))));
+        assertThat(dashboard.peaks())
+                .containsExactly(new Peak(SATURDAY, 4850.0, Category.ALPINE, "resort", "Borovets"));
     }
 
     @Test
-    void showsOneSeason() {
-        Dashboard dashboard = service.dashboard(2025);
+    void addsAllKindsOfCyclingTogether() {
+        Dashboard dashboard = service.dashboard(Sport.CYCLING, null);
 
-        assertThat(dashboard.seasons())
-                .containsExactly(new SeasonChoice(2026, "2026/27"), new SeasonChoice(2025, "2025/26"));
-        assertThat(dashboard.skiDays()).isEqualTo(1);
-        assertThat(dashboard.alpine()).isEqualTo(new Alpine(0, 0, 0));
-        assertThat(dashboard.backcountry()).isEqualTo(new Backcountry(1, 1000.0, 9000.0));
+        assertThat(dashboard.days()).isEqualTo(2);
+        assertThat(dashboard.activitiesNotCounted()).isEqualTo(1);
+        assertThat(dashboard.groups()).containsExactly(new Group(Category.CYCLING, List.of(
+                new Figure("ridden", 100000.0, Unit.DISTANCE),
+                new Figure("climbed", 1600.0, Unit.METERS),
+                new Figure("on the bike", 7200.0, Unit.TIME))));
+        assertThat(dashboard.trophies()).contains(
+                new Trophy("Longest ride", 60000.0, Unit.DISTANCE, "road", "Road", LocalDate.parse("2026-10-31")),
+                new Trophy("Biggest climb", 900.0, Unit.METERS, "enduro", "Trail", LocalDate.parse("2026-08-22")));
     }
 
     @Test
-    void seasonStartsInSeptember() {
-        assertThat(Season.of(LocalDate.parse("2026-08-31")).label()).isEqualTo("2025/26");
-        assertThat(Season.of(LocalDate.parse("2026-09-01")).label()).isEqualTo("2026/27");
-        assertThat(Season.of(LocalDate.parse("2099-12-01")).label()).isEqualTo("2099/00");
+    void knowsCyclingTypes() {
+        assertThat(List.of("cycling", "mountain_biking", "enduro_mtb", "e_bike_mountain", "gravel_cycling", "virtual_ride"))
+                .allMatch(type -> Category.of(type) == Category.CYCLING);
+        assertThat(List.of("motorcycling", "running", "boating_v2")).allMatch(type -> Category.of(type) == Category.OTHER);
+    }
+
+    @Test
+    void userChoiceWinsOverTheRule() {
+        save(withChoice(park, true), withChoice(oldTour, false), withChoice(shop, true));
+
+        assertThat(service.dashboard(Sport.SKIING, null).peaks()).extracting(Peak::activityId).containsExactly("park");
+        assertThat(service.dashboard(Sport.CYCLING, null).days()).isEqualTo(1);
+    }
+
+    @Test
+    void heightDifferenceCountsWhenGarminRecordsLittleClimb() {
+        var details = new Details(null, null, null, null, 1400.0, 1873.0, null, null, null, null, List.of());
+        save(new Activity("low", "Tour", "backcountry_skiing", oldTour.startedAt(), oldTour.startedLocal(), 3600.0,
+                5200.0, 124.0, null, null, null, details, List.of(), null));
+
+        assertThat(service.dashboard(Sport.SKIING, null).days()).isEqualTo(1);
+    }
+
+    @Test
+    void skiSeasonStartsInSeptemberAndCyclingUsesYears() {
+        assertThat(Sport.SKIING.periodOf(LocalDate.parse("2026-08-31"))).isEqualTo(new Period(2025, "2025/26"));
+        assertThat(Sport.SKIING.periodOf(LocalDate.parse("2026-09-01"))).isEqualTo(new Period(2026, "2026/27"));
+        assertThat(Sport.SKIING.periodOf(LocalDate.parse("2099-12-01")).label()).isEqualTo("2099/00");
+        assertThat(Sport.CYCLING.periodOf(LocalDate.parse("2026-09-01"))).isEqualTo(new Period(2026, "2026"));
+        assertThat(service.dashboard(Sport.SKIING, 2025).periods())
+                .containsExactly(new Period(2026, "2026/27"), new Period(2025, "2025/26"));
     }
 
     @Test
     void addsDistancePerWeekAndKeepsEmptyWeeks() {
-        assertThat(service.dashboard(2026).weeks()).containsExactly(
-                new Week(LocalDate.parse("2026-11-30"), 0, 0, 5000.0),
-                new Week(LocalDate.parse("2026-12-07"), 0, 0, 0),
-                new Week(LocalDate.parse("2026-12-14"), 23000.0, 4000.0, 0));
+        save(run, resort, morningTour, eveningTour);
+
+        assertThat(service.dashboard(Sport.ALL, null).weeks()).containsExactly(
+                new Week(LocalDate.parse("2026-11-30"), 0, 0, 0, 5000.0),
+                new Week(LocalDate.parse("2026-12-07"), 0, 0, 0, 0),
+                new Week(LocalDate.parse("2026-12-14"), 23000.0, 4000.0, 0, 0));
     }
 
     @Test
@@ -81,52 +133,74 @@ class DashboardServiceTest {
                 .mapToObj(i -> activity("a" + i, "Test", "type_" + i, "2026-12-01T07:00", null, null))
                 .toList());
 
-        assertThat(service.dashboard(null).timePerType())
+        assertThat(service.dashboard(Sport.ALL, null).timePerType())
                 .hasSize(8)
                 .last().isEqualTo(new TypeTime("all_smaller_types", Category.OTHER, 3 * 3600.0));
     }
 
     @Test
     void worksWithoutActivities() {
-        when(repository.findAll()).thenReturn(List.of());
+        save();
 
-        Dashboard dashboard = service.dashboard(null);
-
-        assertThat(dashboard.skiDays()).isZero();
-        assertThat(dashboard.weeks()).isEmpty();
-        assertThat(dashboard.timePerType()).isEmpty();
+        for (Sport sport : Sport.values()) {
+            Dashboard dashboard = service.dashboard(sport, null);
+            assertThat(dashboard.days()).isZero();
+            assertThat(dashboard.trophies()).isEmpty();
+            assertThat(dashboard.weeks()).isEmpty();
+        }
     }
 
     @Test
     void filtersTheTable() {
-        assertThat(ids(null, Set.of(Category.ALPINE), "")).containsExactly("resort");
-        assertThat(ids(null, Set.of(Category.ALPINE, Category.BACKCOUNTRY), " SAMOKOV ")).containsExactly("tour-2", "tour-1");
-        assertThat(ids(null, Set.of(), "backcountry ski")).containsExactly("tour-2", "tour-1", "old");
-        assertThat(ids(2025, Set.of(), "")).containsExactly("old");
+        assertThat(ids(Sport.SKIING, null, Set.of(Category.ALPINE), "", false)).containsExactly("resort");
+        assertThat(ids(Sport.SKIING, 2026, Set.of(), "", false)).containsExactly("tour-2", "resort", "tour-1", "park");
+        assertThat(ids(Sport.SKIING, 2026, Set.of(), "", true)).containsExactly("tour-2", "resort", "tour-1");
+        assertThat(ids(Sport.CYCLING, null, Set.of(), "", true)).containsExactly("road", "enduro");
+        assertThat(ids(Sport.ALL, null, Set.of(), " SAMOKOV ", false)).containsExactly("tour-2", "tour-1");
     }
 
     @Test
     void sortsTheTableWithMissingValuesLast() {
-        assertThat(service.activities(null, Set.of(), "", Sort.ASCENT, false)).extracting(ActivityRow::id)
-                .containsExactly("tour-2", "tour-1", "old", "resort", "run");
-        assertThat(service.activities(null, Set.of(), "", Sort.ASCENT, true)).extracting(ActivityRow::id)
-                .containsExactly("old", "tour-1", "tour-2", "resort", "run");
+        save(eveningTour, resort, morningTour, run, oldTour);
+
+        assertThat(sorted(false)).containsExactly("tour-2", "tour-1", "old", "resort", "run");
+        assertThat(sorted(true)).containsExactly("old", "tour-1", "tour-2", "resort", "run");
     }
 
     @Test
     void findsOneActivity() {
-        assertThat(service.activity("resort")).contains(resort);
+        assertThat(service.activity("park")).hasValueSatisfying(page -> {
+            assertThat(page.activity()).isEqualTo(park);
+            assertThat(page.summary().counted()).isFalse();
+        });
         assertThat(service.activity("unknown")).isEmpty();
+        assertThat(service.chooseDay("unknown", true)).isEmpty();
     }
 
-    private List<String> ids(Integer season, Set<Category> categories, String search) {
-        return service.activities(season, categories, search, Sort.DATE, true).stream().map(ActivityRow::id).toList();
+    private void save(Activity... activities) {
+        when(repository.findAll()).thenReturn(List.of(activities));
+    }
+
+    private List<String> sorted(boolean descending) {
+        return service.activities(Sport.ALL, null, Set.of(), "", false, Sort.ASCENT, descending).stream()
+                .map(ActivityRow::id).toList();
+    }
+
+    private List<String> ids(Sport sport, Integer period, Set<Category> categories, String search, boolean countedOnly) {
+        return service.activities(sport, period, categories, search, countedOnly, Sort.DATE, true).stream()
+                .map(ActivityRow::id).toList();
     }
 
     private static Activity activity(String id, String name, String type, String start, Double distance,
             Double ascent, Split... splits) {
         LocalDateTime startedLocal = LocalDateTime.parse(start);
         return new Activity(id, name, type, startedLocal.toInstant(ZoneOffset.ofHours(2)), startedLocal, 3600.0,
-                distance, ascent, null, null, null, Details.EMPTY, List.of(splits));
+                distance, ascent, null, null, null, Details.EMPTY, List.of(splits), null);
+    }
+
+    private static Activity withChoice(Activity a, boolean choice) {
+        return new Activity(a.id(), a.name(), a.type(), a.startedAt(), a.startedLocal(), a.durationSeconds(),
+                a.distanceMeters(), a.elevationGainMeters(), a.calories(), a.averageHeartRate(), a.maxHeartRate(),
+                a.details(), a.splits(), choice);
     }
 }

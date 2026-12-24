@@ -66,7 +66,7 @@ class DatabaseTest {
                 new Details("Borovets", 2000.0, 1500.0, 900.0, 1300.0, 2300.0, 3.2, 23.5, 10.0, 114.5,
                         List.of(1.0, 2.0, 3.0, 4.0, 5.0)),
                 List.of(new Split("SKI_LIFT_SPLIT", 11, 600.0, 2000.0, 880.0, 5.0, 5.5),
-                        new Split("SKI_RUN_SPLIT", 11, 1200.0, 3000.5, 2.0, 895.0, 23.5)));
+                        new Split("SKI_RUN_SPLIT", 11, 1200.0, 3000.5, 2.0, 895.0, 23.5)), null);
         activities.saveSync(List.of(activity("1", "Walk", MONDAY), full), TUESDAY);
 
         assertThat(activities.findAll()).containsExactly(full, activity("1", "Walk", MONDAY));
@@ -92,15 +92,35 @@ class DatabaseTest {
                 .satisfies(activity -> assertThat(activity.splits()).containsExactly(ski));
     }
 
+    @Test
+    void syncKeepsTheDayChoice() {
+        activities.saveSync(List.of(activity("1", "Walk", MONDAY)), MONDAY);
+        assertThat(activities.saveDayChoice("1", false)).isTrue();
+        activities.saveSync(List.of(activity("1", "Long walk", MONDAY)), TUESDAY);
+        assertThat(activities.findAll()).singleElement().extracting(Activity::dayChoice).isEqualTo(false);
+
+        assertThat(activities.saveDayChoice("1", null)).isTrue();
+        assertThat(activities.findAll()).singleElement().extracting(Activity::dayChoice).isNull();
+        assertThat(activities.saveDayChoice("unknown", true)).isFalse();
+    }
+
+    @Test
+    void savesFirstName() {
+        assertThat(activities.findFirstName()).isEmpty();
+        activities.saveSync(List.of(), MONDAY);
+        activities.saveFirstName("Test");
+        assertThat(activities.findFirstName()).contains("Test");
+    }
+
     private static Activity withSplits(Split... splits) {
         return new Activity("1", "Ski", "resort_skiing", MONDAY, local(MONDAY), 600.0, null, null, null, null, null,
-                Details.EMPTY, List.of(splits));
+                Details.EMPTY, List.of(splits), null);
     }
 
     @Test
     void savesNothingWhenOneActivityFails() {
         var broken = new Activity("2", "Broken", "running", MONDAY, local(MONDAY), -5.0, null, null, null, null, null,
-                Details.EMPTY, List.of());
+                Details.EMPTY, List.of(), null);
 
         assertThatThrownBy(() -> activities.saveSync(List.of(activity("1", "Walk", MONDAY), broken), MONDAY))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -110,7 +130,7 @@ class DatabaseTest {
 
     private static Activity activity(String id, String name, Instant startedAt) {
         return new Activity(id, name, "walking", startedAt, local(startedAt), 600.0, null, null, null, null, null,
-                Details.EMPTY, List.of());
+                Details.EMPTY, List.of(), null);
     }
 
     private static LocalDateTime local(Instant time) {

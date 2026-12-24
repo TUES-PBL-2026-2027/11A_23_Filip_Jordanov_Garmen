@@ -1,27 +1,30 @@
 package bg.tues.garmin;
 
 import bg.tues.garmin.Activity.Split;
-import bg.tues.garmin.Dashboard.Alpine;
-import bg.tues.garmin.Dashboard.Backcountry;
-import bg.tues.garmin.Dashboard.SeasonChoice;
+import bg.tues.garmin.Dashboard.Figure;
+import bg.tues.garmin.Dashboard.Group;
+import bg.tues.garmin.Dashboard.Peak;
+import bg.tues.garmin.Dashboard.Trophy;
 import bg.tues.garmin.Dashboard.TypeTime;
+import bg.tues.garmin.Dashboard.Unit;
 import bg.tues.garmin.Dashboard.Week;
+import bg.tues.garmin.Sport.Period;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
-/** Calculates the ski totals and chart numbers, and filters the activity table. */
+/** Calculates totals, trophies and chart numbers, and filters the activity table. */
 @Service
 public class DashboardService {
 
@@ -33,35 +36,54 @@ public class DashboardService {
         this.repository = repository;
     }
 
-    /** @param season the first year of a season, or null for all seasons */
-    public Dashboard dashboard(Integer season) {
+    /** @param period the first year of a season, or a calendar year, or null for everything */
+    public Dashboard dashboard(Sport sport, Integer period) {
         List<Activity> all = repository.findAll();
-        List<Activity> chosen = inSeason(all, season);
-        List<Activity> alpine = inCategory(chosen, Category.ALPINE);
-        List<Activity> backcountry = inCategory(chosen, Category.BACKCOUNTRY);
+        Set<String> countedIds = DayRules.counted(all);
+        List<Activity> ofSport = all.stream().filter(sport::includes).toList();
+        List<Activity> chosen = inPeriod(ofSport, sport, period);
+        List<Activity> counted = chosen.stream().filter(activity -> countedIds.contains(activity.id())).toList();
         return new Dashboard(
-                seasons(all),
-                days(chosen.stream().filter(activity -> activity.category().isSkiing()).toList()),
-                new Alpine(days(alpine), runs(alpine), sum(alpine, Activity::ownDistanceMeters)),
-                new Backcountry(days(backcountry), sum(backcountry, Activity::ownAscentMeters),
-                        sum(backcountry, Activity::ownDistanceMeters)),
-                weeks(chosen),
-                timePerType(chosen));
+                periods(ofSport, sport),
+                days(counted),
+                chosen.size() - counted.size(),
+                groups(sport, counted),
+                peaks(counted),
+                trophies(sport, counted),
+                weeks(counted),
+                timePerType(counted));
     }
 
-    public List<ActivityRow> activities(Integer season, Set<Category> categories, String search,
-            ActivityRow.Sort sort, boolean descending) {
+    public List<ActivityRow> activities(Sport sport, Integer period, Set<Category> categories, String search,
+            boolean countedOnly, ActivityRow.Sort sort, boolean descending) {
+        List<Activity> all = repository.findAll();
+        Set<String> countedIds = DayRules.counted(all);
         String text = search.strip().toLowerCase();
-        return inSeason(repository.findAll(), season).stream()
+        return inPeriod(all.stream().filter(sport::includes).toList(), sport, period).stream()
                 .filter(activity -> categories.isEmpty() || categories.contains(activity.category()))
+                .filter(activity -> !countedOnly || countedIds.contains(activity.id()))
                 .filter(activity -> matches(activity, text))
-                .map(ActivityRow::of)
+                .map(activity -> ActivityRow.of(activity, countedIds.contains(activity.id())))
                 .sorted(sort.comparator(descending))
                 .toList();
     }
 
-    public Optional<Activity> activity(String id) {
-        return repository.findAll().stream().filter(activity -> activity.id().equals(id)).findFirst();
+    public Optional<ActivityPage> activity(String id) {
+        List<Activity> all = repository.findAll();
+        Set<String> countedIds = DayRules.counted(all);
+        return all.stream()
+                .filter(activity -> activity.id().equals(id))
+                .findFirst()
+                .map(activity -> new ActivityPage(ActivityRow.of(activity, countedIds.contains(id)), activity));
+    }
+
+    /** @param choice true or false for the user's own choice, or null to let the app decide */
+    public Optional<ActivityPage> chooseDay(String id, Boolean choice) {
+        return repository.saveDayChoice(id, choice) ? activity(id) : Optional.empty();
+    }
+
+    /** The table values together with all details. */
+    public record ActivityPage(ActivityRow summary, Activity activity) {
     }
 
     private static boolean matches(Activity activity, String text) {
@@ -70,9 +92,9 @@ public class DashboardService {
         return all.toLowerCase().contains(text);
     }
 
-    private static List<Activity> inSeason(List<Activity> activities, Integer season) {
-        return season == null ? activities : activities.stream()
-                .filter(activity -> Season.of(activity.day()).startYear() == season)
+    private static List<Activity> inPeriod(List<Activity> activities, Sport sport, Integer period) {
+        return period == null ? activities : activities.stream()
+                .filter(activity -> sport.periodOf(activity.day()).startYear() == period)
                 .toList();
     }
 
@@ -80,18 +102,92 @@ public class DashboardService {
         return activities.stream().filter(activity -> activity.category() == category).toList();
     }
 
-    private static List<SeasonChoice> seasons(List<Activity> activities) {
+    private static List<Period> periods(List<Activity> activities, Sport sport) {
         return activities.stream()
-                .map(activity -> Season.of(activity.day()))
+                .map(activity -> sport.periodOf(activity.day()))
                 .distinct()
-                .sorted(Comparator.comparing(Season::startYear).reversed())
-                .map(season -> new SeasonChoice(season.startYear(), season.label()))
+                .sorted(Comparator.comparing(Period::startYear).reversed())
                 .toList();
+    }
+
+    private static List<Group> groups(Sport sport, List<Activity> counted) {
+        return switch (sport) {
+            case SKIING -> {
+                List<Activity> alpine = inCategory(counted, Category.ALPINE);
+                List<Activity> tours = inCategory(counted, Category.BACKCOUNTRY);
+                yield List.of(
+                        new Group(Category.ALPINE, List.of(
+                                new Figure("days", days(alpine), Unit.COUNT),
+                                new Figure("runs", runs(alpine), Unit.COUNT),
+                                new Figure("skied, without lifts", sum(alpine, Activity::ownDistanceMeters), Unit.DISTANCE))),
+                        new Group(Category.BACKCOUNTRY, List.of(
+                                new Figure("days", days(tours), Unit.COUNT),
+                                new Figure("climbed", sum(tours, Activity::ownAscentMeters), Unit.METERS),
+                                new Figure("whole tours", sum(tours, Activity::ownDistanceMeters), Unit.DISTANCE))));
+            }
+            case CYCLING -> List.of(new Group(Category.CYCLING, List.of(
+                    new Figure("ridden", sum(counted, Activity::distanceMeters), Unit.DISTANCE),
+                    new Figure("climbed", sum(counted, Activity::elevationGainMeters), Unit.METERS),
+                    new Figure("on the bike", sum(counted, Activity::durationSeconds), Unit.TIME))));
+            case ALL -> List.of(new Group(Category.OTHER, List.of(
+                    new Figure("activities", counted.size(), Unit.COUNT),
+                    new Figure("moved, without lifts", sum(counted, Activity::ownDistanceMeters), Unit.DISTANCE),
+                    new Figure("active", sum(counted, Activity::durationSeconds), Unit.TIME))));
+        };
+    }
+
+    /** One peak per day, oldest first. The name comes from the activity with the most meters. */
+    private static List<Peak> peaks(List<Activity> counted) {
+        return byDay(counted).values().stream().map(sameDay -> {
+            Activity main = sameDay.stream()
+                    .max(Comparator.comparing(activity -> Objects.requireNonNullElse(activity.verticalMeters(), 0.0)))
+                    .orElseThrow();
+            return new Peak(main.day(), sum(sameDay, Activity::verticalMeters), main.category(), main.id(), main.name());
+        }).toList();
+    }
+
+    private static List<Trophy> trophies(Sport sport, List<Activity> counted) {
+        List<Activity> alpine = inCategory(counted, Category.ALPINE);
+        List<Activity> tours = inCategory(counted, Category.BACKCOUNTRY);
+        Function<Activity, Double> topSpeed = activity -> activity.details().maxSpeed();
+        Function<Activity, Double> highestPoint = activity -> activity.details().maxElevationMeters();
+        Stream<Optional<Trophy>> trophies = switch (sport) {
+            case SKIING -> Stream.of(
+                    best("Top speed", counted, topSpeed, Unit.SPEED),
+                    best("Most runs", alpine, activity -> activity.runs().map(run -> (double) run.count()).orElse(null), Unit.COUNT),
+                    best("Longest alpine day", alpine, Activity::ownDistanceMeters, Unit.DISTANCE),
+                    best("Longest tour", tours, Activity::distanceMeters, Unit.DISTANCE),
+                    best("Biggest climb", tours, Activity::ownAscentMeters, Unit.METERS),
+                    best("Highest point", counted, highestPoint, Unit.METERS));
+            case CYCLING -> Stream.of(
+                    best("Top speed", counted, topSpeed, Unit.SPEED),
+                    best("Longest ride", counted, Activity::distanceMeters, Unit.DISTANCE),
+                    best("Most time on the bike", counted, Activity::durationSeconds, Unit.TIME),
+                    best("Biggest climb", counted, Activity::elevationGainMeters, Unit.METERS),
+                    best("Biggest descent", counted, activity -> activity.details().elevationLossMeters(), Unit.METERS),
+                    best("Highest point", counted, highestPoint, Unit.METERS));
+            case ALL -> Stream.of(
+                    best("Longest distance", counted, Activity::ownDistanceMeters, Unit.DISTANCE),
+                    best("Longest time", counted, Activity::durationSeconds, Unit.TIME),
+                    best("Highest point", counted, highestPoint, Unit.METERS));
+        };
+        return trophies.flatMap(Optional::stream).toList();
+    }
+
+    private static Optional<Trophy> best(String title, List<Activity> activities, Function<Activity, Double> value, Unit unit) {
+        return activities.stream()
+                .filter(activity -> value.apply(activity) != null && value.apply(activity) > 0)
+                .max(Comparator.comparing(value))
+                .map(activity -> new Trophy(title, value.apply(activity), unit, activity.id(), activity.name(), activity.day()));
     }
 
     /** Two activities on the same day are one day. */
     private static int days(List<Activity> activities) {
-        return (int) activities.stream().map(Activity::day).distinct().count();
+        return byDay(activities).size();
+    }
+
+    private static TreeMap<LocalDate, List<Activity>> byDay(List<Activity> activities) {
+        return activities.stream().collect(Collectors.groupingBy(Activity::day, TreeMap::new, Collectors.toList()));
     }
 
     private static int runs(List<Activity> activities) {
@@ -104,21 +200,22 @@ public class DashboardService {
 
     /** Weeks without activities are included with zeros, so the chart shows the breaks. */
     private static List<Week> weeks(List<Activity> activities) {
-        Map<LocalDate, List<Activity>> byWeek = activities.stream()
+        TreeMap<LocalDate, List<Activity>> byWeek = activities.stream()
                 .collect(Collectors.groupingBy(activity -> monday(activity.day()), TreeMap::new, Collectors.toList()));
         List<Week> weeks = new ArrayList<>();
         if (byWeek.isEmpty()) {
             return weeks;
         }
-        LocalDate last = ((TreeMap<LocalDate, List<Activity>>) byWeek).lastKey();
-        for (LocalDate week = byWeek.keySet().iterator().next(); !week.isAfter(last); week = week.plusWeeks(1)) {
+        for (LocalDate week = byWeek.firstKey(); !week.isAfter(byWeek.lastKey()); week = week.plusWeeks(1)) {
             List<Activity> inWeek = byWeek.getOrDefault(week, List.of());
-            weeks.add(new Week(week,
-                    sum(inCategory(inWeek, Category.ALPINE), Activity::ownDistanceMeters),
-                    sum(inCategory(inWeek, Category.BACKCOUNTRY), Activity::ownDistanceMeters),
-                    sum(inCategory(inWeek, Category.OTHER), Activity::ownDistanceMeters)));
+            weeks.add(new Week(week, distance(inWeek, Category.ALPINE), distance(inWeek, Category.BACKCOUNTRY),
+                    distance(inWeek, Category.CYCLING), distance(inWeek, Category.OTHER)));
         }
         return weeks;
+    }
+
+    private static double distance(List<Activity> activities, Category category) {
+        return sum(inCategory(activities, category), Activity::ownDistanceMeters);
     }
 
     private static LocalDate monday(LocalDate day) {

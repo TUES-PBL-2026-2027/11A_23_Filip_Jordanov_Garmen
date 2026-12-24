@@ -1,5 +1,6 @@
 package bg.tues.garmin;
 
+import bg.tues.garmin.GarminClient.Page;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -53,7 +54,11 @@ public class GarminService {
         return handleErrors(() -> {
             Instant now = Instant.now();
             LocalDate today = LocalDate.now();
-            repository.saveSync(download(firstDay(repository.findLastSync(), today), today), now);
+            Page downloaded = download(firstDay(repository.findLastSync(), today), today);
+            repository.saveSync(downloaded.activities(), now);
+            if (downloaded.ownerName() != null && !downloaded.ownerName().isBlank()) {
+                repository.saveFirstName(downloaded.ownerName().strip().split("\\s+")[0]);
+            }
             return status(State.READY);
         });
     }
@@ -74,7 +79,8 @@ public class GarminService {
     }
 
     private Status status(State state) {
-        return new Status(state, repository.count(), repository.findLastSync().orElse(null));
+        return new Status(state, repository.findFirstName().orElse(null), repository.count(),
+                repository.findLastSync().orElse(null));
     }
 
     private Status handleErrors(Supplier<Status> action) {
@@ -101,15 +107,17 @@ public class GarminService {
     }
 
     /** Reads page after page until a page has nothing new. */
-    private List<Activity> download(LocalDate from, LocalDate to) {
+    private Page download(LocalDate from, LocalDate to) {
         Map<String, Activity> found = new LinkedHashMap<>();
         int received = 0;
+        String ownerName = null;
         boolean foundNew = true;
         while (foundNew) {
-            List<Activity> page = requestPage(from, to, received);
-            received += page.size();
+            Page page = requestPage(from, to, received);
+            received += page.activities().size();
+            ownerName = page.ownerName() == null ? ownerName : page.ownerName();
             foundNew = false;
-            for (Activity activity : page) {
+            for (Activity activity : page.activities()) {
                 if (activity.isComplete() && found.putIfAbsent(activity.id(), activity) == null) {
                     foundNew = true;
                 }
@@ -118,10 +126,10 @@ public class GarminService {
         if (found.isEmpty() && received > 0) {
             throw new RestClientException("Garmin sent activities without the needed values");
         }
-        return List.copyOf(found.values());
+        return new Page(List.copyOf(found.values()), ownerName);
     }
 
-    private List<Activity> requestPage(LocalDate from, LocalDate to, int start) {
+    private Page requestPage(LocalDate from, LocalDate to, int start) {
         if (token != null) {
             try {
                 return client.findActivities(token, from, to, start, PAGE_SIZE);
@@ -135,6 +143,6 @@ public class GarminService {
 
     public enum State { NO_KEY, READY, KEY_REJECTED, RATE_LIMITED, UNAVAILABLE }
 
-    public record Status(State state, int total, Instant lastSyncedAt) {
+    public record Status(State state, String firstName, int total, Instant lastSyncedAt) {
     }
 }

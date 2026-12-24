@@ -49,7 +49,7 @@ public class GarminClient {
     }
 
     /** Reads one page of activities, newest first. "start" is the number of activities to skip. */
-    public List<Activity> findActivities(String token, LocalDate from, LocalDate to, int start, int limit) {
+    public Page findActivities(String token, LocalDate from, LocalDate to, int start, int limit) {
         JsonNode body = http.get()
                 .uri(uri -> uri.path(ACTIVITIES_PATH)
                         .queryParam("start", start)
@@ -63,10 +63,16 @@ public class GarminClient {
                 .body(JsonNode.class);
 
         List<Activity> activities = new ArrayList<>();
+        String ownerName = null;
         for (JsonNode item : activityList(body)) {
             activities.add(toActivity(item));
+            ownerName = text(item.path("ownerFullName"));
         }
-        return activities;
+        return new Page(activities, ownerName);
+    }
+
+    /** @param ownerName the full name in Garmin, or null when the page is empty */
+    public record Page(List<Activity> activities, String ownerName) {
     }
 
     /** Garmin's example client accepts a plain list, "activities", and "activityList". */
@@ -98,7 +104,8 @@ public class GarminClient {
                 number(item.path("averageHR")),
                 number(item.path("maxHR")),
                 toDetails(item),
-                toSplits(item.path("splitSummaries")));
+                toSplits(item.path("splitSummaries")),
+                null);
     }
 
     private static Details toDetails(JsonNode item) {

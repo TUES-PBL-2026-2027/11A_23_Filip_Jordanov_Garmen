@@ -1,29 +1,38 @@
 package bg.tues.garmin;
 
+import bg.tues.garmin.Sport.Period;
 import java.time.LocalDate;
 import java.util.List;
 
-/** All numbers for the top of the page. */
+/** All numbers of one tab. The page only draws them. */
 public record Dashboard(
-        List<SeasonChoice> seasons,
-        int skiDays,
-        Alpine alpine,
-        Backcountry backcountry,
+        List<Period> periods,
+        int days,
+        int activitiesNotCounted,
+        List<Group> groups,
+        List<Peak> peaks,
+        List<Trophy> trophies,
         List<Week> weeks,
         List<TypeTime> timePerType) {
 
-    public record SeasonChoice(int startYear, String label) {
+    public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME }
+
+    public record Group(Category category, List<Figure> figures) {
     }
 
-    /** The distance is only skiing, without lift rides. */
-    public record Alpine(int days, int runs, double distanceMeters) {
+    public record Figure(String label, double value, Unit unit) {
     }
 
-    /** The distance is the whole tour, up and down. */
-    public record Backcountry(int days, double ascentMeters, double distanceMeters) {
+    /** One day in the mountain picture. The height is the climb, or the descent of an alpine day. */
+    public record Peak(LocalDate day, double meters, Category category, String activityId, String activityName) {
     }
 
-    public record Week(LocalDate monday, double alpineMeters, double backcountryMeters, double otherMeters) {
+    /** A best value, and the activity that has it. */
+    public record Trophy(String title, double value, Unit unit, String activityId, String activityName, LocalDate day) {
+    }
+
+    public record Week(LocalDate monday, double alpineMeters, double backcountryMeters, double cyclingMeters,
+            double otherMeters) {
     }
 
     public record TypeTime(String type, Category category, double seconds) {
