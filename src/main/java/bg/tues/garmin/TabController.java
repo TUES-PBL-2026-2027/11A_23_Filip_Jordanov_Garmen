@@ -42,7 +42,7 @@ public class TabController {
 
     @PutMapping(path = "/api/tabs", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> save(@AuthenticationPrincipal SignedInUser user, @RequestBody List<Tab> list) {
-        boolean valid = list.size() <= Tab.MOST_TABS && list.stream().allMatch(Tab::isValid)
+        boolean valid = list.size() <= Tab.MOST_TABS && list.stream().allMatch(tab -> tab != null && tab.isValid())
                 && list.stream().map(Tab::id).filter(java.util.Objects::nonNull).map(Function.identity()).distinct()
                         .count() == list.stream().map(Tab::id).filter(java.util.Objects::nonNull).count();
         if (!valid) {

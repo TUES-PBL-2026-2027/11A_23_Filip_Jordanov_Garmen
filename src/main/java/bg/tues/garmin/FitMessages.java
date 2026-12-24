@@ -18,6 +18,10 @@ final class FitMessages {
 
     static final int TIMESTAMP = 253;
 
+    /** A message can be one byte in the file but much more in memory. 200 000 are 55 hours, one each second. */
+    static final int MOST_MESSAGES = 200_000;
+    static final int MOST_VALUES = 3_000_000;
+
     private static final int COMPRESSED_TIME = 0x80;
     private static final int DEFINITION = 0x40;
     private static final int DEVELOPER_FIELDS = 0x20;
@@ -27,6 +31,8 @@ final class FitMessages {
     private final Definition[] definitions = new Definition[16];
     private final Map<Integer, List<Message>> messages = new HashMap<>();
     private long lastTime;
+    private int keptMessages;
+    private int keptValues;
 
     private FitMessages(ByteBuffer data, Set<Integer> wanted) {
         this.data = data;
@@ -74,7 +80,7 @@ final class FitMessages {
         ByteBuffer buffer = ByteBuffer.wrap(content).order(ByteOrder.LITTLE_ENDIAN);
         int header = Byte.toUnsignedInt(buffer.get(0));
         long end = header + Integer.toUnsignedLong(buffer.getInt(4));
-        if (end > content.length) {
+        if (header > end || end > content.length) {
             throw new UnreadableFileException("The FIT file is not complete");
         }
         var messages = new FitMessages(buffer.position(header).limit((int) end), wanted);
@@ -144,6 +150,10 @@ final class FitMessages {
         if (keep) {
             if (hasCompressedTime) {
                 values.put(TIMESTAMP, lastTime);
+            }
+            keptValues += values.size();
+            if (++keptMessages > MOST_MESSAGES || keptValues > MOST_VALUES) {
+                throw new UnreadableFileException("The FIT file is too long");
             }
             messages.computeIfAbsent(definition.message(), number -> new ArrayList<>()).add(new Message(values));
         }
