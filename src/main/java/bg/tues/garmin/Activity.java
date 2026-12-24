@@ -63,6 +63,11 @@ public record Activity(
         return category() == Category.ALPINE ? null : elevationGainMeters;
     }
 
+    /** Skied down on the runs of an alpine day. For other activities, the whole descent. */
+    public Double ownDescentMeters() {
+        return category() == Category.ALPINE ? verticalMeters() : details.elevationLossMeters();
+    }
+
     /** The user's own name wins over the name from Garmin. */
     public String displayName() {
         return ownName != null ? ownName : name;

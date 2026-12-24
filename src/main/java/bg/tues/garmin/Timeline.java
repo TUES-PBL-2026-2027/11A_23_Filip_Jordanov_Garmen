@@ -86,14 +86,7 @@ public record Timeline(Step step, List<Bar> bars) {
                 sum(members, Activity::ownDistanceMeters),
                 sum(members, Activity::durationSeconds),
                 sum(members, Activity::ownAscentMeters),
-                sum(members, Timeline::descent));
-    }
-
-    /** Skied down on the runs of an alpine day. For all others, Garmin's total. */
-    private static Double descent(Activity activity) {
-        return activity.category() == Category.ALPINE
-                ? activity.verticalMeters()
-                : activity.details().elevationLossMeters();
+                sum(members, Activity::ownDescentMeters));
     }
 
     private static int days(List<Activity> activities) {

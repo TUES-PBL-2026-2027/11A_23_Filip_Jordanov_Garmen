@@ -19,11 +19,10 @@ final class Trophies {
     /** The choices in the trophy menu. */
     enum Kind { ALL, ALPINE, BACKCOUNTRY, CYCLING, FOOT, WATER, OTHER }
 
-    private static final Function<Activity, Double> TOP_SPEED = activity -> activity.details().maxSpeed();
-    private static final Function<Activity, Double> HIGHEST_POINT = activity -> activity.details().maxElevationMeters();
-    private static final Function<Activity, Double> DESCENT = activity -> activity.details().elevationLossMeters();
-    private static final Function<Activity, Double> RUNS =
-            activity -> activity.runs().map(run -> (double) run.count()).orElse(null);
+    static final Function<Activity, Double> TOP_SPEED = activity -> activity.details().maxSpeed();
+    static final Function<Activity, Double> HIGHEST_POINT = activity -> activity.details().maxElevationMeters();
+    static final Function<Activity, Double> RUNS = activity -> activity.category() == Category.ALPINE
+            ? activity.runs().map(run -> (double) run.count()).orElse(null) : null;
 
     private Trophies() {
     }
@@ -68,7 +67,7 @@ final class Trophies {
                     best("Most runs", list, RUNS, Unit.COUNT),
                     best("Top speed", list, TOP_SPEED, Unit.SPEED),
                     best("Most time", list, Activity::durationSeconds, Unit.TIME),
-                    best("Biggest descent", list, DESCENT, Unit.METERS),
+                    best("Biggest descent", list, Activity::ownDescentMeters, Unit.METERS),
                     best("Highest point", list, HIGHEST_POINT, Unit.METERS));
             case BACKCOUNTRY -> Stream.of(
                     best("Longest tour", list, Activity::distanceMeters, Unit.DISTANCE),
@@ -80,7 +79,7 @@ final class Trophies {
                     best("Longest ride", list, Activity::distanceMeters, Unit.DISTANCE),
                     best("Most time on the bike", list, Activity::durationSeconds, Unit.TIME),
                     best("Biggest climb", list, Activity::elevationGainMeters, Unit.METERS),
-                    best("Biggest descent", list, DESCENT, Unit.METERS),
+                    best("Biggest descent", list, Activity::ownDescentMeters, Unit.METERS),
                     best("Top speed", list, TOP_SPEED, Unit.SPEED),
                     best("Highest point", list, HIGHEST_POINT, Unit.METERS));
             case FOOT -> Stream.of(
@@ -113,23 +112,30 @@ final class Trophies {
     }
 
     /** A boat or a motor would win against real sport, so they do not compete for distance, speed and climb. */
-    private static Stream<Trophy> everything(List<Activity> list) {
-        List<Activity> land = list.stream()
+    static List<Activity> onLand(List<Activity> list) {
+        return list.stream()
                 .filter(activity -> kindOf(activity) != Kind.WATER)
                 .filter(activity -> !containsOneOf(activity.type(), "moto", "snowmobil", "driving", "atv", "flying"))
                 .toList();
-        // GPS errors give impossible speeds on foot, for example 140 km/h.
-        List<Activity> fast = land.stream().filter(activity -> activity.category() != Category.OTHER).toList();
+    }
+
+    /** GPS errors give impossible speeds on foot, for example 140 km/h. So only skis and bikes compete. */
+    static List<Activity> fast(List<Activity> list) {
+        return onLand(list).stream().filter(activity -> activity.category() != Category.OTHER).toList();
+    }
+
+    private static Stream<Trophy> everything(List<Activity> list) {
+        List<Activity> land = onLand(list);
         return Stream.of(
                 best("Longest distance on land", land, Activity::ownDistanceMeters, Unit.DISTANCE),
                 best("Longest time", list, Activity::durationSeconds, Unit.TIME),
                 best("Highest point", list, HIGHEST_POINT, Unit.METERS),
                 best("Biggest climb", land, Activity::ownAscentMeters, Unit.METERS),
-                best("Top speed on skis or a bike", fast, TOP_SPEED, Unit.SPEED),
+                best("Top speed on skis or a bike", fast(list), TOP_SPEED, Unit.SPEED),
                 best("Most calories", list, Activity::calories, Unit.COUNT));
     }
 
-    private static Trophy best(String title, List<Activity> activities, Function<Activity, Double> value, Unit unit) {
+    static Trophy best(String title, List<Activity> activities, Function<Activity, Double> value, Unit unit) {
         return new Trophy(title, unit, activities.stream()
                 .filter(activity -> Objects.requireNonNullElse(value.apply(activity), 0.0) > 0)
                 .sorted(Comparator.comparing(value).reversed())
