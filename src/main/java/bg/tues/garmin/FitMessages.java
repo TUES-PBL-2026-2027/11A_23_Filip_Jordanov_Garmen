@@ -22,7 +22,11 @@ final class FitMessages {
     private static final int DEFINITION = 0x40;
     private static final int DEVELOPER_FIELDS = 0x20;
 
+    /** A day with a value every second has about 100,000. A small file can claim millions and fill the memory. */
+    static final int MOST_KEPT = 500_000;
+
     private final ByteBuffer data;
+    private int kept;
     private final Set<Integer> wanted;
     private final Definition[] definitions = new Definition[16];
     private final Map<Integer, List<Message>> messages = new HashMap<>();
@@ -142,6 +146,9 @@ final class FitMessages {
         }
         data.position(data.position() + definition.developerBytes());
         if (keep) {
+            if (++kept > MOST_KEPT) {
+                throw new UnreadableFileException("The FIT file has too many values");
+            }
             if (hasCompressedTime) {
                 values.put(TIMESTAMP, lastTime);
             }

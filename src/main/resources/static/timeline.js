@@ -55,7 +55,7 @@ function showBar(bar, step) {
         const facts = [
             show(activity.distanceMeters, format.km),
             format.time(activity.durationSeconds),
-            activity.category === "ALPINE" ? activity.runs && `${activity.runs} runs`
+            activity.category === "ALPINE" ? activity.runs && `${activity.runs} ${activity.runs === 1 ? "run" : "runs"}`
                 : activity.ascentMeters && `${format.meters(activity.ascentMeters)} up`
         ].filter(Boolean);
         link.append(element("span", `swatch ${activity.category}`),

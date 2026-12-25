@@ -27,9 +27,13 @@ public class TrainingController {
      * @param open false in the evening, so that today gets no suggestion
      */
     @GetMapping("/api/training")
-    public Training training(@AuthenticationPrincipal SignedInUser user, @RequestParam LocalDate today,
+    public ResponseEntity<Training> training(@AuthenticationPrincipal SignedInUser user, @RequestParam LocalDate today,
             @RequestParam(defaultValue = "true") boolean open) {
-        return Training.of(activities.findAll(user.id()), goals.find(user.id()), today, open);
+        // Java's dates go to a billion years, and the week around such a date does not exist.
+        if (today.getYear() < 1980 || today.getYear() > 2200) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(Training.of(activities.findAll(user.id()), goals.find(user.id()), today, open));
     }
 
     @PutMapping(path = "/api/training/goal", consumes = MediaType.APPLICATION_JSON_VALUE)

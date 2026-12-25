@@ -14,6 +14,15 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 @Configuration
 public class SecurityConfig {
 
+    /**
+     * The pages run only their own scripts, so text that somebody slips into a page cannot run. The map pictures are
+     * the only thing from other addresses. docker/frontend/nginx.conf has the same rule for the pages.
+     */
+    static final String CONTENT_POLICY = "default-src 'self'; img-src 'self' data: https://tiles.maps.eox.at "
+            + "https://*.tile.opentopomap.org https://tile.openstreetmap.org https://tile.waymarkedtrails.org; "
+            + "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+            + "frame-ancestors 'none'";
+
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http
@@ -21,6 +30,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/signup/**", "/api/signin/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
+                .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY)))
                 // The page sends a secret token with every change, so another website cannot do it.
                 .csrf(csrf -> csrf.spa())
                 // Spring would save each refused request in a new session, but the pages do not use this.
