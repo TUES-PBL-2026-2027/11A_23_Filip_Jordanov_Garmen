@@ -7,6 +7,8 @@
     --hover: light-dark(#eef6f8, #14262d);
     --accent: light-dark(#c62a1a, #ff7a66);
     --accent-ink: light-dark(#ffffff, #2a0803);
+    --on: light-dark(#0f7a3d, #3ecf7a);
+    --off: light-dark(#c62a1a, #ff6b5c);
     --alpine: light-dark(#257de0, #338ced);
     --backcountry: light-dark(#f47230, #e76624);
     --cycling: light-dark(#00b894, #00a888);
@@ -89,7 +91,8 @@ button.main { background: var(--accent); border-color: var(--accent); color: var
 .hero .tabs :is(button, a)[data-sport="MINE"] { --tab: #b9a5e2; }
 .hero .tabs :is(button, a)[data-sport="FRIENDS"] { --tab: #5fc2b2; }
 .hero .tabs :is(button, a)[data-sport="CUSTOM"] { --tab: #8fb4d9; }
-.hero .tabs .edit-tabs { --tab: transparent; border-color: transparent; background: none; font-size: 0.9375rem; font-weight: 400; text-decoration: underline; align-self: center; }
+.hero .tabs .edit-tabs { --tab: transparent; display: grid; place-items: center; width: 2.75rem; min-height: 2.75rem; padding: 0; border-color: transparent; border-radius: 50%; background: none; align-self: center; }
+.edit-tabs svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .hero .tabs :is(button, a):hover { background: color-mix(in srgb, var(--tab) 60%, var(--page)); }
 .hero .tabs :is([aria-pressed="true"], [aria-current="page"]) { background: var(--ink); border-color: var(--ink); color: var(--page); box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); }
 .totals { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem clamp(1.5rem, 5vw, 4rem); margin-top: 1.25rem; }
@@ -246,6 +249,15 @@ legend { padding: 0; font-weight: 600; }
 .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 400; }
 .check input { width: 1.125rem; height: 1.125rem; min-height: 0; accent-color: var(--accent); }
 .spaced { align-items: flex-end; margin-top: 1rem; }
+/* A setting that is on or off: the word and the switch are green or red. The position shows it without color. */
+.state { color: var(--off); font-weight: 700; }
+.state.on { color: var(--on); }
+button.switch { position: relative; flex: none; width: 3.5rem; height: 2rem; min-height: 0; padding: 0; border: 0; border-radius: 1rem; background: var(--off); cursor: pointer; }
+button.switch::after { content: ""; position: absolute; top: 0.25rem; left: 0.25rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px #0006; transition: translate 0.2s; }
+button.switch[aria-checked="true"] { background: var(--on); }
+button.switch[aria-checked="true"]::after { translate: 1.5rem 0; }
+@media (prefers-reduced-motion: reduce) { button.switch::after { transition: none; } }
+@media (forced-colors: active) { button.switch { border: 1px solid ButtonText; } button.switch::after { background: ButtonText; } }
 .items { margin: 0.75rem 0 1.5rem; padding: 0; list-style: none; }
 .items > li { padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 
