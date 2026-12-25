@@ -50,7 +50,7 @@ function monthChart(values) {
         const item = element("li", value === most ? "top" : "");
         item.title = `${monthNames[month]}: ${format.time(value)}`;
         const bar = element("span", "bar");
-        bar.style.height = `${most ? value / most * 100 : 0}%`;
+        bar.style.height = `${most ? value / most * 85 : 0}%`; // the rest of the height is for the month letter
         item.append(bar, element("span", "small", monthNames[month][0]));
         return item;
     }));

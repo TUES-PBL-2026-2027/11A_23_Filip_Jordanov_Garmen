@@ -427,3 +427,7 @@ main:not(.story-frame)::after { content: ""; display: block; height: env(safe-ar
 .tile .swatch.ALL { display: none; }
 .tile h2 + * { margin-top: 0.5rem; }
 .tile .head .grip { margin-left: auto; }
+
+/* The dashboard cards also have a .bar, which grows. Here the height is the value. */
+.month-chart .bar { flex: none; }
+.story-bar select { color: var(--ink); background: var(--page); border-color: var(--line); }
