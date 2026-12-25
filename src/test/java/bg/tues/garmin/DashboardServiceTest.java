@@ -106,6 +106,38 @@ class DashboardServiceTest {
                 .containsExactly("road");
     }
 
+    @Test
+    void findsTheResortFromTheStartPointAndFiltersByIt() {
+        Activity bansko = skiDay("bansko", "2026-01-10T10:00", "Razlog", 41.83, 23.48);
+        Activity borovets = skiDay("borovets", "2026-01-11T10:00", "Samokov", 42.27, 23.60);
+        Activity abroad = skiDay("abroad", "2026-02-01T10:00", "Aosta", 45.70, 7.00);
+        save(bansko, borovets, abroad, morningTour);
+
+        assertThat(service.dashboard(USER, Sport.SKIING, 2025, null, null).resorts())
+                .extracting(Dashboard.ResortDays::name).containsExactly("Aosta", "Bansko", "Borovets");
+        Dashboard one = service.dashboard(USER, Sport.SKIING, 2025, null, null, "Bansko");
+        assertThat(one.days()).isEqualTo(1);
+        assertThat(one.resorts()).hasSize(3);
+    }
+
+    @Test
+    void usesTheUsersNameForEveryDayAtThatPlace() {
+        save(skiDay("first", "2026-02-01T10:00", "Aosta", 45.70, 7.00),
+                skiDay("second", "2026-02-02T10:00", "Aosta", 45.71, 7.01));
+        when(repository.resortChoices(USER)).thenReturn(java.util.Map.of("first", "Pila"));
+
+        assertThat(service.dashboard(USER, Sport.SKIING, 2025, null, null).resorts())
+                .containsExactly(new Dashboard.ResortDays("Pila", 2));
+    }
+
+    private static Activity skiDay(String id, String start, String town, double latitude, double longitude) {
+        var details = new Details(town, null, null, null, null, null, null, null, null, null, List.of(), latitude,
+                longitude);
+        LocalDateTime local = LocalDateTime.parse(start);
+        return new Activity(id, town, "resort_skiing", local.toInstant(ZoneOffset.UTC), local, 3600.0, 1000.0, null,
+                null, null, null, details, List.of(), null, null);
+    }
+
     private static Activity withSpeed(Activity a, double speed) {
         var details = new Details(null, null, null, null, null, null, null, speed, null, null, List.of(), null, null);
         return new Activity(a.id(), a.name(), a.type(), a.startedAt(), a.startedLocal(), a.durationSeconds(),

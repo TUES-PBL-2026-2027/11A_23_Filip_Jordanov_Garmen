@@ -183,6 +183,23 @@ public class ActivityRepository {
         return update("own_name = :value::text", userId, activityId, name);
     }
 
+    /** An empty value lets the app find the resort again. */
+    public boolean saveOwnResort(long userId, String activityId, String name) {
+        return update("own_resort = :value::text", userId, activityId, name);
+    }
+
+    /** The user's own resort names, by activity id. */
+    public Map<String, String> resortChoices(long userId) {
+        Map<String, String> choices = new HashMap<>();
+        jdbc.query("""
+                SELECT external_id, own_resort FROM activities WHERE own_resort IS NOT NULL AND connection_id IN
+                    (SELECT id FROM data_connections WHERE user_id = ?)
+                """, row -> {
+            choices.put(row.getString("external_id"), row.getString("own_resort"));
+        }, userId);
+        return choices;
+    }
+
     private boolean update(String change, long userId, String activityId, Object value) {
         return named.update("UPDATE activities SET " + change + " WHERE external_id = :id AND" + OF_USER,
                 new MapSqlParameterSource("id", activityId).addValue("user", userId).addValue("value", value)) > 0;

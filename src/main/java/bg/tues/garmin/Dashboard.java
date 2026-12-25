@@ -15,7 +15,8 @@ public record Dashboard(
         int activitiesNotCounted,
         List<Group> groups,
         List<TrophyCase> trophies,
-        List<TypeTime> timePerType) {
+        List<TypeTime> timePerType,
+        List<ResortDays> resorts) {
 
     public enum Unit { COUNT, METERS, DISTANCE, SPEED, TIME, HEART_RATE }
 
@@ -43,6 +44,10 @@ public record Dashboard(
 
     public record Winner(double value, String activityId, String activityName, String type, Category category,
             LocalDate day) {
+    }
+
+    /** One resort filter, with its number of real alpine days. */
+    public record ResortDays(String name, int days) {
     }
 
     public record TypeTime(String type, Category category, double seconds) {

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class DashboardController {
 
     private static final int LONGEST_NAME = 120;
+    private static final int LONGEST_RESORT = 60;
 
     private final DashboardService service;
 
@@ -27,15 +28,16 @@ public class DashboardController {
     @GetMapping("/api/dashboard")
     public Dashboard dashboard(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
             @RequestParam(required = false) Integer period, @RequestParam(required = false) Source source,
-            @RequestParam(required = false) Long tab) {
-        return service.dashboard(user.id(), sport, period, source, tab);
+            @RequestParam(required = false) Long tab, @RequestParam(required = false) String resort) {
+        return service.dashboard(user.id(), sport, period, source, tab, resort);
     }
 
     @GetMapping("/api/timeline")
     public Timeline timeline(@AuthenticationPrincipal SignedInUser user, @RequestParam Sport sport,
             @RequestParam(required = false) Integer period, @RequestParam(required = false) Timeline.Step step,
-            @RequestParam(required = false) Source source, @RequestParam(required = false) Long tab) {
-        return service.timeline(user.id(), sport, period, step, source, tab);
+            @RequestParam(required = false) Source source, @RequestParam(required = false) Long tab,
+            @RequestParam(required = false) String resort) {
+        return service.timeline(user.id(), sport, period, step, source, tab, resort);
     }
 
     @GetMapping("/api/activities")
@@ -49,9 +51,10 @@ public class DashboardController {
             @RequestParam(required = false) Source source,
             @RequestParam(defaultValue = "DATE") ActivityRow.Sort sort,
             @RequestParam(defaultValue = "true") boolean descending,
-            @RequestParam(required = false) Long tab) {
+            @RequestParam(required = false) Long tab,
+            @RequestParam(required = false) String resort) {
         return service.activities(user.id(), sport, period, category, search, countedOnly, source, sort, descending,
-                tab);
+                tab, resort);
     }
 
     @GetMapping("/api/activities/{id}")
@@ -73,6 +76,19 @@ public class DashboardController {
             return ResponseEntity.badRequest().build();
         }
         return ResponseEntity.of(service.rename(user.id(), id, body.name()));
+    }
+
+    @PutMapping(path = "/api/activities/{id}/resort", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ActivityPage> chooseResort(@AuthenticationPrincipal SignedInUser user,
+            @PathVariable String id, @RequestBody OwnResort body) {
+        if (body.name() != null && body.name().length() > LONGEST_RESORT) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.of(service.chooseResort(user.id(), id, body.name()));
+    }
+
+    /** @param name an empty name lets the app find the resort again */
+    public record OwnResort(String name) {
     }
 
     /** @param name an empty name brings back the name from Garmin */

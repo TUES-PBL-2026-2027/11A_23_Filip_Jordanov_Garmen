@@ -29,6 +29,15 @@
             <button id="cancel" type="button">Cancel</button>
         </form>
         <div id="about"></div>
+        <div id="resort-line" class="row" hidden>
+            <span id="resort-name"></span>
+            <button id="resort-change" type="button">Change resort</button>
+        </div>
+        <form id="resort-form" class="row" hidden>
+            <input id="own-resort" maxlength="60" aria-label="Resort" placeholder="Empty lets Kinora find it">
+            <button class="main">Save resort</button>
+            <button id="resort-cancel" type="button">Cancel</button>
+        </form>
         <dl id="main-figures" class="figures"></dl>
     </header>
     <main id="content" class="sections band" hidden>

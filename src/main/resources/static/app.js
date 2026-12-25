@@ -20,6 +20,7 @@ const filters = {
     period: /^\d{4}$/.test(address.get("period")) ? address.get("period") : address.get("period") === "all" ? "" : null,
     source: sourceNames[address.get("source")] ? address.get("source") : "",
     tab: /^\d+$/.test(address.get("tab")) ? address.get("tab") : "", // one of the user's own categories
+    resort: "", // only alpine days there
     category: "", search: "", countedOnly: false, sort: "DATE", descending: true
 };
 let tabs = [];
@@ -68,6 +69,25 @@ function showTrophies() {
     byId("trophies").replaceChildren(...chosen.trophies.map(toTrophy));
 }
 
+/** One filter per resort, with its days. A new resort gets its own filter by itself. */
+function showResorts() {
+    const { resorts } = dashboard;
+    byId("resorts").hidden = filters.sport !== "SKIING" || resorts.length === 0 && !filters.resort;
+    const chips = [{ name: "", text: "All resorts" },
+        ...resorts.map(({ name, days }) => ({ name, text: `${name} · ${dayCount(days)}` }))];
+    // The chosen resort stays in view in a season without it, so the user can leave it.
+    if (filters.resort && !resorts.some(({ name }) => name === filters.resort)) {
+        chips.push({ name: filters.resort, text: `${filters.resort} · ${dayCount(0)}` });
+    }
+    byId("resorts").replaceChildren(...chips.map(({ name, text }) => {
+        const chip = element("button", "", text);
+        chip.type = "button";
+        chip.dataset.resort = name;
+        chip.setAttribute("aria-pressed", name === filters.resort);
+        return chip;
+    }));
+}
+
 function showDashboard() {
     const sport = sports[filters.sport];
     const { days, activitiesNotCounted, groups, timePerType } = dashboard;
@@ -77,6 +97,7 @@ function showDashboard() {
     byId("rule").textContent = activitiesNotCounted === 0 ? ""
         : `Not counted: ${activitiesNotCounted} short ${activitiesNotCounted === 1 ? "activity" : "activities"}. ${sport.rule}`;
     showTrophies();
+    showResorts();
     byId("types-card").hidden = filters.sport !== "ALL";
     if (filters.sport === "ALL") drawTypes(timePerType);
 }
@@ -120,13 +141,14 @@ function showSport() {
     history.replaceState(null, "", `?${new URLSearchParams({ sport: filters.sport, period: filters.period || "all", ...(filters.source && { source: filters.source }), ...(filters.tab && { tab: filters.tab }) })}`);
 }
 
-const isCurrent = (sport, period, source, tab = filters.tab) =>
-    sport === filters.sport && period === filters.period && source === filters.source && tab === filters.tab;
+const isCurrent = (sport, period, source, tab = filters.tab, resort = filters.resort) =>
+    sport === filters.sport && period === filters.period && source === filters.source && tab === filters.tab
+        && resort === filters.resort;
 
 async function loadDashboard() {
-    const { sport, period, source, tab } = filters;
-    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period, source, tab })}`);
-    if (!isCurrent(sport, period, source, tab)) return; // another tab is already loading
+    const { sport, period, source, tab, resort } = filters;
+    const result = await getJson(`/api/dashboard?${new URLSearchParams({ sport, period, source, tab, resort })}`);
+    if (!isCurrent(sport, period, source, tab, resort)) return; // another tab is already loading
     dashboard = result;
     byId("source").hidden = dashboard.sources.length < 2 && !source; // one source needs no filter
     byId("period").classList.toggle("push", byId("source").hidden);
@@ -138,10 +160,10 @@ async function loadDashboard() {
 }
 
 async function loadTimeline() {
-    const { sport, period, source, tab } = filters;
+    const { sport, period, source, tab, resort } = filters;
     const { step } = view;
-    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, source, step, tab })}`);
-    if (!isCurrent(sport, period, source, tab) || step !== view.step) return;
+    const result = await getJson(`/api/timeline?${new URLSearchParams({ sport, period, source, step, tab, resort })}`);
+    if (!isCurrent(sport, period, source, tab, resort) || step !== view.step) return;
     timeline = result;
     showTimeline();
 }
@@ -262,7 +284,15 @@ byId("sports").addEventListener("click", event => {
     const key = button.dataset.key;
     if (key === (filters.tab ? `T${filters.tab}` : filters.sport)) return;
     const own = tabs.find(tab => tabKey(tab) === key && !tab.preset);
-    Object.assign(filters, { sport: own ? own.base : key, tab: own ? String(own.id) : "", period: null, category: "" });
+    Object.assign(filters, { sport: own ? own.base : key, tab: own ? String(own.id) : "", period: null, category: "", resort: "" });
+    view.step = "";
+    refresh(loadAll);
+});
+
+byId("resorts").addEventListener("click", event => {
+    const chip = event.target.closest("button");
+    if (!chip || chip.dataset.resort === filters.resort) return;
+    filters.resort = chip.dataset.resort;
     view.step = "";
     refresh(loadAll);
 });

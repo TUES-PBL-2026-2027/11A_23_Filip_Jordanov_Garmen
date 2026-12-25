@@ -4,6 +4,7 @@ import bg.tues.garmin.Activity.Split;
 import bg.tues.garmin.Dashboard.Figure;
 import bg.tues.garmin.Dashboard.Group;
 import bg.tues.garmin.Dashboard.PeriodDays;
+import bg.tues.garmin.Dashboard.ResortDays;
 import bg.tues.garmin.Dashboard.SourceCount;
 import bg.tues.garmin.Dashboard.TypeTime;
 import bg.tues.garmin.Dashboard.Unit;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -41,11 +43,18 @@ public class DashboardService {
      * @param source only activities from here, or null for all
      */
     public Dashboard dashboard(long userId, Sport sport, Integer period, Source source, Long tab) {
+        return dashboard(userId, sport, period, source, tab, null);
+    }
+
+    /** @param resort only the alpine days in this resort, or null for everything */
+    public Dashboard dashboard(long userId, Sport sport, Integer period, Source source, Long tab, String resort) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         Predicate<Activity> inTab = inTab(userId, sport, tab);
         List<Activity> ofSport = all.stream().filter(inTab).filter(from(source)).toList();
-        List<Activity> chosen = inPeriod(ofSport, sport, period);
+        List<Activity> everywhere = inPeriod(ofSport, sport, period);
+        Map<String, String> resorts = resorts(userId, all);
+        List<Activity> chosen = everywhere.stream().filter(in(resort, resorts)).toList();
         List<Activity> counted = chosen.stream().filter(activity -> countedIds.contains(activity.id())).toList();
         return new Dashboard(
                 sources(all, inTab),
@@ -58,25 +67,39 @@ public class DashboardService {
                                 || counted.stream().anyMatch(activity -> activity.category() == group.category()))
                         .toList(),
                 Trophies.of(sport, counted),
-                timePerType(counted));
+                timePerType(counted),
+                // All resorts of the period, also while one of them is chosen.
+                resortDays(everywhere.stream().filter(activity -> countedIds.contains(activity.id())).toList(), resorts));
     }
 
     /** @param step the time per bar, or null to let the app choose */
     public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step, Source source, Long tab) {
+        return timeline(userId, sport, period, step, source, tab, null);
+    }
+
+    public Timeline timeline(long userId, Sport sport, Integer period, Timeline.Step step, Source source, Long tab,
+            String resort) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         List<Activity> counted = all.stream().filter(from(source))
                 .filter(inTab(userId, sport, tab)).filter(activity -> countedIds.contains(activity.id()))
+                .filter(in(resort, resorts(userId, all)))
                 .toList();
         return Timeline.of(inPeriod(counted, sport, period), step);
     }
 
     public List<ActivityRow> activities(long userId, Sport sport, Integer period, Set<Category> categories, String search,
             boolean countedOnly, Source source, ActivityRow.Sort sort, boolean descending, Long tab) {
+        return activities(userId, sport, period, categories, search, countedOnly, source, sort, descending, tab, null);
+    }
+
+    public List<ActivityRow> activities(long userId, Sport sport, Integer period, Set<Category> categories, String search,
+            boolean countedOnly, Source source, ActivityRow.Sort sort, boolean descending, Long tab, String resort) {
         List<Activity> all = repository.findAll(userId);
         Set<String> countedIds = DayRules.counted(all);
         String text = search.strip().toLowerCase();
         return inPeriod(all.stream().filter(inTab(userId, sport, tab)).filter(from(source)).toList(), sport, period).stream()
+                .filter(in(resort, resorts(userId, all)))
                 .filter(activity -> categories.isEmpty() || categories.contains(activity.category()))
                 .filter(activity -> !countedOnly || countedIds.contains(activity.id()))
                 .filter(activity -> matches(activity, text))
@@ -99,7 +122,8 @@ public class DashboardService {
                             .toList();
                     int place = list.indexOf(activity);
                     return new ActivityPage(ActivityRow.of(activity, countedIds.contains(id)), activity,
-                            neighbor(list, place + 1), neighbor(list, place - 1), gear.questions(userId, activity));
+                            neighbor(list, place + 1), neighbor(list, place - 1), gear.questions(userId, activity),
+                            resorts(userId, all).get(id));
                 });
     }
 
@@ -114,9 +138,15 @@ public class DashboardService {
         return repository.saveOwnName(userId, id, clean) ? activity(userId, id, Sport.ALL, null) : Optional.empty();
     }
 
+    /** @param name an empty name lets the app find the resort again */
+    public Optional<ActivityPage> chooseResort(long userId, String id, String name) {
+        String clean = name == null || name.isBlank() ? null : name.strip();
+        return repository.saveOwnResort(userId, id, clean) ? activity(userId, id, Sport.ALL, null) : Optional.empty();
+    }
+
     /** The table values, all details, the activities before and after it, and the gear to ask about. */
     public record ActivityPage(ActivityRow summary, Activity activity, Neighbor previous, Neighbor next,
-            List<GearService.Question> gear) {
+            List<GearService.Question> gear, String resort) {
     }
 
     public record Neighbor(String id, String name, LocalDate day) {
@@ -142,6 +172,25 @@ public class DashboardService {
             return sport::includes;
         }
         return tabs.find(userId, tab).<Predicate<Activity>>map(own -> own::includes).orElse(activity -> false);
+    }
+
+    private Map<String, String> resorts(long userId, List<Activity> all) {
+        return Resorts.of(all, repository.resortChoices(userId));
+    }
+
+    private static Predicate<Activity> in(String resort, Map<String, String> resorts) {
+        return activity -> resort == null || resort.isEmpty() || resort.equals(resorts.get(activity.id()));
+    }
+
+    /** The resort with the most days first. */
+    private static List<ResortDays> resortDays(List<Activity> counted, Map<String, String> resorts) {
+        return counted.stream()
+                .filter(activity -> resorts.containsKey(activity.id()))
+                .collect(Collectors.groupingBy(activity -> resorts.get(activity.id())))
+                .entrySet().stream()
+                .map(entry -> new ResortDays(entry.getKey(), days(entry.getValue())))
+                .sorted(Comparator.comparingInt(ResortDays::days).reversed().thenComparing(ResortDays::name))
+                .toList();
     }
 
     private static Predicate<Activity> from(Source source) {

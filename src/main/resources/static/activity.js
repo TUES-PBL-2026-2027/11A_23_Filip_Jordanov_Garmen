@@ -106,6 +106,37 @@ function editName(open) {
     if (open) byId("own-name").select();
 }
 
+let resort = null;
+
+function showResort(page) {
+    resort = page.resort;
+    byId("resort-line").hidden = resort === null; // only alpine days have a resort
+    byId("resort-name").textContent = `Resort: ${resort}`;
+    byId("resort-form").hidden = true;
+}
+
+function editResort(open) {
+    byId("resort-line").hidden = open;
+    byId("resort-form").hidden = !open;
+    if (open) {
+        byId("own-resort").value = resort === "Unknown resort" ? "" : resort;
+        byId("own-resort").focus();
+    }
+}
+
+byId("resort-change").addEventListener("click", () => editResort(true));
+byId("resort-cancel").addEventListener("click", () => editResort(false));
+byId("resort-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    try {
+        showResort(await send(`${url}/resort`, "PUT", { name: byId("own-resort").value }));
+    } catch (error) {
+        console.error(error);
+        byId("resort-name").textContent = "The app could not save the resort. Try again.";
+        editResort(false);
+    }
+});
+
 function showNeighbor(link, neighbor, text) {
     link.hidden = !neighbor;
     if (!neighbor) return;
@@ -232,6 +263,7 @@ async function showActivity() {
         const [page, note] = await Promise.all([getJson(`${url}?${new URLSearchParams({ sport: place.sport, tab: place.tab ?? "" })}`), getJson(`${url}/note`)]);
         const { summary, activity } = page;
         showName(page);
+        showResort(page);
         byId("rename").hidden = false;
         showNeighbor(byId("previous"), page.previous, day => `← ${day}`);
         showNeighbor(byId("next"), page.next, day => `${day} →`);

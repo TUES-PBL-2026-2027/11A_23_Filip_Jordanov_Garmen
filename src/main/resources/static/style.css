@@ -436,3 +436,7 @@ main:not(.story-frame)::after { content: ""; display: block; height: env(safe-ar
 
 /* The sign-in page is one panel, so it has no gap under it. */
 .hero.welcome { margin-bottom: 0; }
+
+/* The resort filters, under the totals. */
+.resorts { margin-top: 1.25rem; }
+#resort-line, #resort-form { margin-top: 0.75rem; }
