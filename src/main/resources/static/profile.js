@@ -90,10 +90,16 @@ gearForm.addEventListener("submit", event => {
     }, "Gear saved.");
 });
 
+/** Shows a setting in words, and sets its switch. */
+function showSwitch(state, button, allowed) {
+    state.textContent = allowed ? "On" : "Off";
+    state.classList.toggle("on", allowed);
+    button.setAttribute("aria-checked", allowed);
+    button.hidden = false;
+}
+
 function showWeather(allowed) {
-    byId("weather-state").textContent = allowed ? "On" : "Off";
-    byId("weather").hidden = false;
-    byId("weather").textContent = allowed ? "Turn off" : "Turn on";
+    showSwitch(byId("weather-state"), byId("weather"), allowed);
     byId("weather").onclick = () => attempt(async () => {
         await send("/api/profile/weather", "PUT", { allowed: !allowed });
         showWeather(!allowed);
@@ -101,9 +107,7 @@ function showWeather(allowed) {
 }
 
 function showMapPermission(allowed) {
-    byId("map-state").textContent = allowed ? "On" : "Off";
-    byId("map-toggle").hidden = false;
-    byId("map-toggle").textContent = allowed ? "Turn off" : "Turn on";
+    showSwitch(byId("map-state"), byId("map-toggle"), allowed);
     byId("map-toggle").onclick = () => attempt(async () => {
         await send("/api/profile/map", "PUT", { allowed: !allowed });
         showMapPermission(!allowed);
