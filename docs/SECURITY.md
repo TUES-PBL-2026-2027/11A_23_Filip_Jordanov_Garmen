@@ -1,23 +1,59 @@
-# Security review (24 December 2026)
+# Security review
 
-A reading of the sign-in, data access, file upload, and page code. It is not a penetration test.
+Dates: 24 and 25 December 2026. Scope: `src/main/java`, `src/main/resources/static` and `docker/frontend/nginx.conf`.
+It is a review of the code with tests, not a penetration test of a running server. The libraries were not checked
+for known vulnerabilities, and the files in `k8s/` were not reviewed.
 
-## Fixed
+## What was already good
 
-- **A small FIT file could fill the server's memory.** The reader now stops after 500,000 kept values.
-- **No Content-Security-Policy.** The app and nginx now allow only the app's own scripts, and pictures only from the map services.
-- **Three odd requests gave a server error** (an empty tab in the list, a date far outside any calendar). They now get "bad request".
+- **Other users' data:** every query uses the id of the signed-in user. Friends see only nicknames, join dates and
+  totals.
+- **Passwords and codes:** BCrypt for passwords, a random recovery code saved only as a hash, the same answer for a
+  wrong password and an unknown email.
+- **Sessions:** a new session id at sign-in, a password change ends the other sessions, the session cookie is
+  `HttpOnly` and `SameSite=Strict`.
+- **CSRF:** every change needs the token.
+- **GPX:** DTDs and external entities are off.
+- **API keys and routes:** encrypted with AES-256-GCM, never sent back to the browser, not written to logs.
+- **XSS:** the pages put data in with `textContent`. A note link can only be `http` or `https`.
 
-## Checked, no change
+## Found and fixed
 
-- Every data query is limited to the signed-in user.
-- Passwords use BCrypt. API keys are encrypted. Recovery codes are stored as hashes.
-- A sign-in gives a new session id. Changes need a CSRF token.
-- GPX reading has DTD and external entities turned off. Uploads and archives have size limits.
-- The pages put user text in with `textContent`. Saved links allow only `http` and `https`.
+| # | Level | Finding | Fix | Test |
+|---|-------|---------|-----|------|
+| 1 | High | A small FIT file could use all the memory. | At most 200,000 messages, 3,000,000 values and 20 sports in one FIT file. | `UploadLimitTest`, `SecurityTest` |
+| 2 | High, only with `GARMIN_API_KEY` set and old data | On a public copy, a visitor could sign up with the owner's saved Garmin key. | The saved key is offered only when all `WEB_ADDRESSES` are on this computer. | `SecurityTest` |
+| 3 | Medium | Files inside a ZIP that the app skips were unpacked without a limit. | They count towards the 60 MB limit. | `UploadLimitTest` |
+| 4 | Medium | One upload could hold a huge number of activities. | At most 200 activities in one upload. | `UploadLimitTest` |
+| 5 | Medium | A very long email could keep a processor busy, without an account. | Email at most 254 characters, first name at most 100. | `SecurityTest` |
+| 6 | Medium | Behind nginx, the cookies had no `Secure` flag. | With only `https://` addresses in `WEB_ADDRESSES`, both cookies are `Secure`. | `CookieTest` |
+| 7 | Medium | No `Content-Security-Policy`, `Referrer-Policy`, `Permissions-Policy` or HSTS. | Added in Spring Security and nginx. | `SecurityTest`, `NginxTest` |
+| 8 | Medium | No limit per network address for sign-in and sign-up. | nginx: 30 requests a minute, 20 at once. | `NginxTest` |
+| 9 | Low | Parallel requests passed the limit for recovery codes. | The recovery is no longer one transaction. | `SecurityTest` |
+| 10 | Low | A correct race code reset the count of wrong codes. | The count stays for 15 minutes. | `SecurityTest` |
+| 11 | Low | Any `/api/` request could be 21 MB. | 21 MB only for `/api/import`, 64 kB for sign-in and sign-up, 256 kB for the rest. | `NginxTest` |
+| 12 | Low | Some odd requests gave a server error. Gear and activity names had no limit. | Refused. Gear names at most 100 characters, activity names at most 120. | `SecurityTest`, `UploadLimitTest`, `TabTest` |
 
-## Open: decide before the app goes online
+## What is left
 
-- **Sign-up has no limit.** A program could create many accounts or send many keys to Garmin. Options: an invite code, or a limit per address.
-- **The sign-in limit is per email.** Somebody who knows your email can block your sign-in for 15 minutes.
-- **HTTPS** must end in front of nginx, and the session cookie must then be `secure`.
+### Do before going online
+
+- Set `WEB_ADDRESSES=https://the-domain`. Fixes 2 and 6 depend on it.
+- Do not set `GARMIN_API_KEY` on the public server.
+- Use HTTPS in front of nginx. If that is another proxy, nginx sees only its address, so **all visitors share the
+  limit of fix 8**. Add `set_real_ip_from <address of the proxy>;` and `real_ip_header X-Forwarded-For;`.
+- **Anybody who knows an email can lock its password sign-in for 15 minutes** with 5 wrong passwords. Keep the
+  email of the jury test account private. A passkey sign-in is not locked.
+
+### Accepted for now
+
+- The limits of fix 8 are only in nginx. A copy started with `./start.sh` does not have them.
+- Sign-up tells if an email has an account. There is no email check, so anybody can create many accounts.
+- A new password does not delete passkeys. After a stolen account, the user must check the list.
+- Changing the Garmin key and deleting a passkey do not ask for the password again.
+- There is no limit for the number of uploads, activities or gear of one account.
+- Only one Garmin sync runs at a time, so a slow one delays the others.
+- A group member cannot be removed and the group code cannot be changed.
+- `/api/status` shows the names of the database tables to any signed-in user.
+- The policy allows inline styles, because the pages use `style` attributes.
+- `ENCRYPTION_KEY` cannot be changed without losing the saved keys and routes.

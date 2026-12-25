@@ -19,6 +19,8 @@ final class FitFile {
     private static final int ACTIVITY = 34;
     private static final int SPLIT_SUMMARY = 313;
     private static final int TRANSITION = 3;
+    /** A triathlon has five. Each sport goes through all points again. */
+    static final int MOST_SESSIONS = 20;
 
     /** FIT counts seconds from 31 December 1989. */
     private static final long FIRST_SECOND = Instant.parse("1989-12-31T00:00:00Z").getEpochSecond();
@@ -37,6 +39,9 @@ final class FitFile {
         FitMessages file = FitMessages.read(content, Set.of(SESSION, RECORD, ACTIVITY, SPLIT_SUMMARY));
         List<Point> points = points(file.of(RECORD));
         List<Message> sessions = file.of(SESSION).stream().filter(session -> session.whole(5) != TRANSITION).toList();
+        if (sessions.size() > MOST_SESSIONS) {
+            throw new UnreadableFileException("The FIT file has too many sports");
+        }
         List<FileActivity> activities = new ArrayList<>();
         for (Message session : sessions) {
             FileActivity activity = toActivity(session, points, offset(file.of(ACTIVITY)),
