@@ -17,7 +17,7 @@ metadata:
   name: frontend
 spec:
   replicas: 2
-  progressDeadlineSeconds: 90
+  progressDeadlineSeconds: 600
   strategy:
     rollingUpdate:
       maxSurge: 1

@@ -16,7 +16,7 @@ metadata:
   name: backend
 spec:
   replicas: 2
-  progressDeadlineSeconds: 150 # after this time, a new version counts as broken
+  progressDeadlineSeconds: 600 # after this time, a new version counts as broken. A slow download needs minutes
   # An update starts a new pod first and stops an old one only when the new one works.
   strategy:
     rollingUpdate:

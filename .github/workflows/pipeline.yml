@@ -67,7 +67,7 @@ jobs:
     needs: images
     # This runner is on the computer with the cluster. Start it with k8s/runner.sh.
     runs-on: [self-hosted, kinora]
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
