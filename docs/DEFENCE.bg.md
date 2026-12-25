@@ -1,10 +1,12 @@
 # Защита по ВОТ: сценарий и въпроси
 
-Подробностите и всички команди са в [DEFENCE.md](DEFENCE.md). Измерванията са от 24.12.2026 на този компютър.
+Подробностите и всички команди са в [DEFENCE.md](DEFENCE.md). На 25.12.2026 стъпките са изпробвани на този компютър и минават (без push и без `k8s/copy-data.sh`).
 
 ## Един ден преди защитата
 - Направи цялата демонстрация веднъж, с push. Така GitHub не изтрива runner-а.
 - Запиши видео на демонстрацията, ако интернетът откаже. Носи зарядно и имай hotspot от телефона.
+- След репетицията върни стария текст: `git revert --no-edit HEAD && git push`.
+- Пусни веднъж `./run.sh` и после `docker compose rm -sf backend frontend`. Така Compose тръгва и без интернет.
 - По желание копирай своите данни в клъстера: `k8s/copy-data.sh`. Това заменя данните там.
 
 ## Преди да влезеш
@@ -66,11 +68,43 @@ k wait --for=condition=ready pod/database-0 --timeout=90s
 ```
 Преброй пак с първата команда. „Базата е в PersistentVolume, затова записите остават.“ Приложението спира за около 10 секунди, защото базата е една.
 
+Още копия на backend (става за около 10 секунди). Накрая върни две:
+```bash
+k scale deployment/backend --replicas=3
+```
+```bash
+k get pods -l app=backend
+```
+```bash
+k scale deployment/backend --replicas=2
+```
+
+## Docker Compose (ако попитат)
+Тръгва за по-малко от минута:
+```bash
+docker compose up --wait
+```
+Отвори http://localhost:8081. После покажи контейнерите, мрежите и това, че frontend не вижда базата:
+```bash
+docker compose ps
+```
+```bash
+docker network ls --filter name=garmen_data --filter name=garmen_web
+```
+```bash
+docker compose exec frontend nc -z -w 3 database 5432 || echo "no connection"
+```
+```bash
+docker compose rm -sf backend frontend
+```
+Не ползвай `docker compose down`: спира и базата, която ползва `./start.sh`.
+
 ## Ако нещо се обърка
 | Проблем | Какво правиш |
 |---|---|
 | Deploy чака дълго | Провери дали `k8s/runner.sh` работи. При бавен интернет образът се тегли няколко минути |
 | `localhost:8082` не отговаря | `k8s/setup.sh` и изчакай минута и половина |
+| Клъстерът е нов и приложение няма | `k8s/setup.sh`, `k8s/runner.sh`, после в GitHub: Actions → Pipeline → Run workflow |
 | Pod-овете имат restarts след рестарт на компютъра | Нормално е: nginx тръгва преди да намери backend-а |
 | Тест не минава | Новата версия не се качва. Кажи го: така пази pipeline-ът |
 | Няма интернет | Покажи видеото, после проверките в Kubernetes. Те работят без интернет |
@@ -90,6 +124,11 @@ k wait --for=condition=ready pod/database-0 --timeout=90s
 - *ConfigMap и Secret?* ConfigMap е за обикновени настройки. Secret е за паролата, ключа за криптиране и connection string-а.
 - *Криптиран ли е Secret?* Не, само base64. Затова стойностите не са в GitHub. `k8s/setup.sh` ги взима от `.env`.
 - *PV и PVC?* PV е мястото на диска. PVC е заявката на базата за това място.
+- *Как се обновява без спиране?* `maxSurge: 1` и `maxUnavailable: 0`: първо тръгва нов pod, старият спира чак когато новият е готов. `preStop` изчаква 5 секунди, за да спрат заявките към стария.
+- *Какво са requests и limits?* Requests са ресурсите, които Kubernetes запазва за pod-а. Limit е горната граница на паметта: при превишаване контейнерът се рестартира.
+- *Какво прави initContainer?* Чака базата (`pg_isready`), преди да тръгне приложението.
+- *Какво е namespace?* Отделно пространство в клъстера. Всичко на Kinora е в `kinora`.
+- *Защо `readOnlyRootFilesystem`?* Ако някой пробие приложението, не може да променя файловете му. Писането е само в `/tmp`.
 - *Трите проби?* Startup: приложението стартира. Readiness: може да приема заявки. Liveness: ако увисне, Kubernetes го рестартира.
 - *Защо два backend pod-а?* Единият отговаря, докато другият се обновява. Сесиите са в базата, затова всеки pod познава потребителя.
 - *Какво пази базата?* NetworkPolicy пуска до нея само backend-а.
@@ -104,6 +143,6 @@ k wait --for=condition=ready pod/database-0 --timeout=90s
 
 **Приложението (ООП, БД, РС)**
 - *Как е разделен кодът?* Controller приема заявките, Service смята и решава, Repository говори с базата.
-- *Колко теста има?* 164. Тестовете с база пускат истински PostgreSQL в контейнер (Testcontainers).
+- *Колко теста има?* Над 160. Тестовете с база пускат истински PostgreSQL в контейнер (Testcontainers).
 - *Как се променя схемата на базата?* С Flyway миграции при старт. Приложена миграция не се редактира.
 - *Как пазите паролите и ключовете?* Паролите са BCrypt хешове. Garmin ключът е криптиран.

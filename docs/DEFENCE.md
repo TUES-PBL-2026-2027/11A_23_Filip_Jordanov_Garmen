@@ -35,6 +35,9 @@ browser -> frontend (nginx, 2 pods) -> backend (Java, 2 pods) -> database (Postg
 ## Before the defence
 The day before, do the whole live demo once. This also keeps the runner registered and up to date.
 Record it with a screen recorder, in case the internet fails.
+After the rehearsal, put the old text back: `git revert --no-edit HEAD && git push`.
+Also run `./run.sh` once, then `docker compose rm -sf backend frontend`. After that, Compose starts without the internet.
+If the cluster is new, it has no app yet: start the runner, then run the pipeline on GitHub (Actions, Pipeline, Run workflow).
 
 On the day, check `git switch main`, `git pull`, and `git status` first. You need the internet.
 
@@ -106,6 +109,34 @@ kubectl --context kind-kinora -n kinora wait --for=condition=ready pod/database-
 Go back to the previous version. Kubernetes prints a warning about `last-applied-configuration`. It is expected, and the next pipeline run installs the files again:
 ```bash
 kubectl --context kind-kinora -n kinora rollout undo deployment/backend deployment/frontend
+```
+
+More copies of the backend. It takes about 10 seconds. Go back to two at the end:
+```bash
+kubectl --context kind-kinora -n kinora scale deployment/backend --replicas=3
+```
+```bash
+kubectl --context kind-kinora -n kinora get pods -l app=backend
+```
+```bash
+kubectl --context kind-kinora -n kinora scale deployment/backend --replicas=2
+```
+
+## Docker Compose
+Start it, then open http://localhost:8081:
+```bash
+docker compose up --wait
+```
+```bash
+docker compose ps
+```
+The frontend cannot reach the database:
+```bash
+docker compose exec frontend nc -z -w 3 database 5432 || echo "no connection"
+```
+Stop only the two app containers. `docker compose down` would also stop the database that `./start.sh` uses:
+```bash
+docker compose rm -sf backend frontend
 ```
 
 ## Questions the teacher can ask
