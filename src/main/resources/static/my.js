@@ -342,7 +342,6 @@ byId("card-form").addEventListener("submit", async event => {
     }
 });
 
-drawScenery("MINE");
 showTemplates();
 makeSortable(byId("cards"), saveOrder);
 attempt(async () => {

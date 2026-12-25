@@ -368,40 +368,30 @@ svg.line circle { fill: var(--accent); }
 .effort.HARD, .effort.TEST { background: color-mix(in srgb, var(--accent) 30%, var(--page)); }
 .effort.LONG { background: color-mix(in srgb, #00a888 30%, var(--page)); }
 
-/* The year in sport: always dark, one tall frame like a phone. */
-.story { min-height: 100dvh; margin: 0; display: grid; place-items: center; background: #05080f; color-scheme: dark; }
-.story-frame { --from: #132a5e; --to: #0f6e74; display: flex; flex-direction: column; gap: 0.75rem; box-sizing: border-box; width: min(100%, 30rem); height: min(100dvh, 52rem); padding: 1rem; color: #fff; background: linear-gradient(170deg, var(--from), var(--to)); transition: background 0.4s; }
-.story-frame[data-look="days"] { --from: #5b1a5e; --to: #c2453a; }
-.story-frame[data-look="time"] { --from: #0b4f4a; --to: #1d8a5a; }
-.story-frame[data-look="distance"] { --from: #1a2352; --to: #4a5bc4; }
-.story-frame[data-look="type"] { --from: #7a2e12; --to: #b8661a; }
-.story-frame[data-look="month"] { --from: #3d1466; --to: #8a3a9e; }
-.story-frame[data-look="streak"] { --from: #6e1030; --to: #c2413f; }
-.story-frame[data-look="snow"] { --from: #0a3d78; --to: #2b8ac4; }
-.story-frame[data-look="bike"] { --from: #064a3a; --to: #12906c; }
-.story-frame[data-look="bests"] { --from: #2b2140; --to: #6a4f86; }
+/* The year in sport: always dark, one tall frame like a phone. One flat color; the big numbers carry it. */
+.story { min-height: 100dvh; margin: 0; display: grid; place-items: center; background: #000000; color-scheme: dark; }
+.story-frame { display: flex; flex-direction: column; gap: 0.75rem; box-sizing: border-box; width: min(100%, 30rem); height: min(100dvh, 52rem); padding: 1rem; color: var(--ink); background: var(--page); }
 .story-progress { display: flex; gap: 0.25rem; }
-.story-progress span { flex: 1; height: 0.25rem; border-radius: var(--radius); background: linear-gradient(#fff, #fff) no-repeat #ffffff40; background-size: 0 100%; }
+.story-progress span { flex: 1; height: 0.25rem; border-radius: var(--radius); background: linear-gradient(var(--accent), var(--accent)) no-repeat var(--line); background-size: 0 100%; }
 .story-progress span.done { background-size: 100% 100%; }
 .story-progress span.running { animation: fill var(--slide-time) linear forwards; }
 @keyframes fill { to { background-size: 100% 100%; } }
 .story-bar { display: flex; align-items: center; gap: 0.5rem; }
 .story-bar .push { margin-left: auto; }
 .story-bar select { font: inherit; padding: 0.4rem 0.5rem; border: 1px solid; border-radius: 0.5rem; }
-.story-frame .story-bar :is(button, select, .button) { color: #fff; background: #00000040; border-color: #ffffff50; }
-.story-frame option { color: #fff; background: #1a2030; }
 .slide { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; align-items: flex-start; gap: 0.5rem; padding: 0 0.5rem; cursor: pointer; animation: rise 0.5s ease-out; }
 @keyframes rise { from { opacity: 0; translate: 0 1rem; } }
 .slide :is(h1, h2, p) { margin: 0; }
-.slide .big { font-size: clamp(2.75rem, 14vw, 4.5rem); line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
+.slide .big { font-size: clamp(2.75rem, 14vw, 4.5rem); line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .slide a { color: inherit; }
+.slide strong.big { color: var(--accent); }
 .story-list { align-self: stretch; margin: 1rem 0; padding: 0; list-style: none; }
-.story-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid #ffffff30; }
+.story-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
 .story-list strong { text-align: right; white-space: nowrap; }
 .month-chart { align-self: stretch; display: flex; gap: 0.25rem; height: 10rem; margin: 1rem 0; padding: 0; list-style: none; }
 .month-chart li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.25rem; }
-.month-chart .bar { width: 100%; border-radius: 0.25rem 0.25rem 0 0; background: #ffffff60; }
-.month-chart .top .bar { background: #ffd166; }
+.month-chart .bar { width: 100%; border-radius: 0.25rem 0.25rem 0 0; background: var(--line); }
+.month-chart .top .bar { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .slide { animation: none; } }
 
 /* On the iPhone home screen the page covers the whole screen (viewport-fit=cover), so the content
@@ -432,3 +422,8 @@ main:not(.story-frame)::after { content: ""; display: block; height: env(safe-ar
     .hero .row > .button { padding-inline: 0; margin-right: 0.75rem; min-height: 2rem; }
     #groups > .group { padding-left: 0; border-left: 0; }
 }
+
+/* A card for every activity needs no four-color dot. The title gets room above its text. */
+.tile .swatch.ALL { display: none; }
+.tile h2 + * { margin-top: 0.5rem; }
+.tile .head .grip { margin-left: auto; }

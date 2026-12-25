@@ -135,7 +135,6 @@ byId("account-step").addEventListener("submit", event => {
 });
 
 byId("passkey-part").hidden = !canUsePasskeys();
-drawScenery("SKIING");
 getJson("/api/signup/options").then(({ savedKey }) => {
     byId("saved-key").hidden = !savedKey;
     if (savedKey) showForm("key-step");

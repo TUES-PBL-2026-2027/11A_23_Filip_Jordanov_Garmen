@@ -231,7 +231,6 @@ async function showActivity() {
     try {
         const [page, note] = await Promise.all([getJson(`${url}?${new URLSearchParams({ sport: place.sport, tab: place.tab ?? "" })}`), getJson(`${url}/note`)]);
         const { summary, activity } = page;
-        drawScenery({ CYCLING: "CYCLING", OTHER: "ALL" }[summary.category] ?? "SKIING");
         showName(page);
         byId("rename").hidden = false;
         showNeighbor(byId("previous"), page.previous, day => `← ${day}`);

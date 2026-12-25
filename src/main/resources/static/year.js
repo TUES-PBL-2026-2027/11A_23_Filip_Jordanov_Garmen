@@ -121,25 +121,17 @@ function savePicture(year, summary) {
     const canvas = element("canvas");
     Object.assign(canvas, { width: 1080, height: 1350 });
     const draw = canvas.getContext("2d");
-    const sky = draw.createLinearGradient(0, 0, 0, 1350);
-    sky.addColorStop(0, "#132a5e");
-    sky.addColorStop(1, "#0f6e74");
-    draw.fillStyle = sky;
+    draw.fillStyle = "#101113";
     draw.fillRect(0, 0, 1080, 1350);
-    draw.fillStyle = "#ffffff22";
-    draw.beginPath();
-    [[0, 1350], [0, 1180], [260, 980], [470, 1150], [760, 900], [1080, 1190], [1080, 1350]]
-        .forEach(([x, y]) => draw.lineTo(x, y));
-    draw.fill();
     const write = (content, x, y, size, color = "#fff", weight = 700) => {
         draw.fillStyle = color;
         draw.font = `${weight} ${size}px system-ui, sans-serif`;
         draw.fillText(content, x, y, 1080 - x - 80);
     };
-    write("Kinora", 80, 130, 44, "#ffd166");
+    write("Kinora", 80, 130, 44, "#ff7a45");
     write(`My ${year} in sport`, 80, 230, 84);
     summary.forEach(([name, value], row) => {
-        write(name, 80, 340 + row * 140, 36, "#b9d6e8", 500);
+        write(name, 80, 340 + row * 140, 36, "#989fa8", 500);
         write(value, 80, 405 + row * 140, 68);
     });
     const link = element("a");
@@ -150,9 +142,8 @@ function savePicture(year, summary) {
 
 function show(index) {
     current = Math.max(0, Math.min(slides.length - 1, index));
-    const [look, content] = slides[current];
+    const [, content] = slides[current];
     const box = byId("slide");
-    frame.dataset.look = look;
     box.replaceChildren(...content());
     box.style.animation = "none";
     void box.offsetWidth; // starts the entrance again

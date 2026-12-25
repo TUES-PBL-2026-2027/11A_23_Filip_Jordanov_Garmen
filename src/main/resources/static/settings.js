@@ -130,7 +130,6 @@ byId("save").addEventListener("click", async () => {
     }
 });
 
-drawScenery("MINE");
 Promise.all([getJson("/api/tabs"), getJson("/api/layout")]).then(([answer, page]) => {
     ({ tabs, types } = answer);
     layout = page;

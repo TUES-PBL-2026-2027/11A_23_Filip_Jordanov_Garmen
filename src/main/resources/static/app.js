@@ -105,7 +105,6 @@ function arrange({ order, hidden }) {
 
 /** Shows the chosen tab and its filter buttons. The address keeps the choice for the back button. */
 function showSport() {
-    drawScenery(filters.sport);
     const chosen = filters.tab ? `T${filters.tab}` : filters.sport;
     for (const button of byId("sports").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.key === chosen);
     const { categories } = sports[filters.sport];

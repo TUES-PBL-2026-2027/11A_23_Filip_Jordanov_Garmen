@@ -207,7 +207,6 @@ byId("signout").addEventListener("click", () => attempt(async () => {
     location.replace("welcome.html");
 }));
 
-drawScenery("ALL");
 attempt(async () => {
     const [profile, garmin, weather, map] = await Promise.all([getJson("/api/profile"), getJson("/api/garmin/status"),
         getJson("/api/profile/weather"), getJson("/api/profile/map"), loadGear(), loadPasskeys(), loadProtection()]);

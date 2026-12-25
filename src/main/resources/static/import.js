@@ -144,5 +144,4 @@ byId("drop").addEventListener("drop", event => {
     addAll([...event.dataTransfer.files]);
 });
 
-drawScenery("ALL");
 waiting = getJson("/api/import/types").then(list => { types = list; }).catch(console.error);

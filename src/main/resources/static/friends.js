@@ -84,7 +84,6 @@ byId("leave").addEventListener("click", () => {
     });
 });
 
-drawScenery("FRIENDS");
 attempt(async () => {
     await showNav(byId("sports"), { current: "FRIENDS" });
     await load();
