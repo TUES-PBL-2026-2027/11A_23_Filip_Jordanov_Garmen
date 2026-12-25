@@ -137,6 +137,17 @@ A web app that shows a user's Garmin data in personal dashboards.
 - Skiing cards use seasons. All other cards use calendar years.
 - The page offers only choices that make sense. The server checks them again.
 
+## Readiness
+
+The dashboard says if the user is ready to train hard: Tired, Ready, Fresh, or Start gently. Java calculates it in `Readiness`.
+
+- Each activity has a load: the minutes in each heart rate zone, times the number of the zone (Edwards' method).
+  Without zones, the average heart rate gives the zone. Without any heart rate, the zone is 1 for alpine skiing and 2 for the rest.
+- Fitness is an exponential average of the daily load with a time of 42 days, and fatigue with 7 days (Banister's model).
+- Fatigue divided by fitness gives the answer: above 1.3 tired, from 0.8 ready, from 0.4 fresh, below that start gently.
+- It needs six weeks of activities. A tired user gets no session today.
+- It is an estimate, not medical advice. Sleep and illness are not in it.
+
 ## Containers and delivery
 - The app has three parts: `frontend` (nginx with the pages), `backend` (Java API), and `database` (PostgreSQL). Each one runs in its own container.
 - Only the frontend is open to the computer. It sends `/api` requests to the backend.

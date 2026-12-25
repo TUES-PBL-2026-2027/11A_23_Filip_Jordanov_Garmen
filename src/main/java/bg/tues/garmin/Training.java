@@ -13,7 +13,11 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
-/** The training week: what was done, its records, the goal with its estimate, and the plan. */
+/**
+ * The training week: what was done, its records, the goal with its estimate, and the plan.
+ *
+ * @param readiness how ready the user is today, or null when there is too little data
+ */
 public record Training(
         LocalDate monday,
         List<Day> days,
@@ -22,7 +26,8 @@ public record Training(
         List<Record> records,
         Progress goal,
         List<Session> plan,
-        boolean lightWeek) {
+        boolean lightWeek,
+        Readiness readiness) {
 
     /** Shorter activities do not count as training, for example a few minutes in a park. */
     static final double SHORTEST_SECONDS = 20 * 60;
@@ -80,14 +85,18 @@ public record Training(
         long weekNumber = goal.map(target -> ChronoUnit.WEEKS.between(
                 target.created().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), monday)).orElse(0L);
         boolean light = weekNumber % 4 == 3;
-        LocalDate firstOpen = todayOpen ? today : today.plusDays(1);
+        Readiness readiness = Readiness.of(all, today).orElse(null);
+        // A tired user gets no session today.
+        boolean tired = readiness != null && readiness.state() == Readiness.State.TIRED;
+        LocalDate firstOpen = todayOpen && !tired ? today : today.plusDays(1);
         return new Training(monday, suggest(days, firstOpen, (int) Math.max(0, weekNumber), light && goal.isPresent()),
                 totals(week),
                 totals(between(training, monday.minusDays(7), monday)),
                 records(training, week, monday),
                 goal.map(target -> progress(target, all, today)).orElse(null),
                 goal.map(target -> plan(target, week, (int) Math.max(0, weekNumber), light)).orElse(List.of()),
-                light && goal.isPresent());
+                light && goal.isPresent(),
+                readiness);
     }
 
     /**

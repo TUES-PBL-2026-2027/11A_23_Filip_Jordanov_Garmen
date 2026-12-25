@@ -42,6 +42,13 @@
                 <h2>This week</h2>
                 <span id="week-dates" class="muted"></span>
             </div>
+            <div id="readiness" class="readiness" hidden>
+                <p><strong id="readiness-state"></strong> <span id="readiness-advice"></span></p>
+                <details>
+                    <summary class="small muted">How Kinora knows</summary>
+                    <p class="small muted">Each activity has a load: the minutes in each heart rate zone, times the number of the zone. Your usual load per day, over about six weeks: <strong id="readiness-fitness"></strong>. Your load per day over the last week or so: <strong id="readiness-fatigue"></strong>. When the second is far above the first, you are tired. This is an estimate, not medical advice.</p>
+                </details>
+            </div>
             <dl id="week-totals" class="figures"></dl>
             <ol id="week-strip" class="week-strip" aria-hidden="true"></ol>
             <ol id="week-days" class="week-days"></ol>

@@ -2,6 +2,7 @@
 
 const goalForm = byId("goal-form");
 const effortTexts = { THRESHOLD: "Threshold", LONG: "Long and easy", HARD: "Hard", TEST: "Test", REST: "Rest" };
+const readinessTexts = { TIRED: "Tired", READY: "Ready", FRESH: "Fresh", RESTED: "Start gently" };
 
 /** Today where the user is, as 2026-12-24. */
 const localToday = () => new Date().toLocaleDateString("sv-SE");
@@ -85,8 +86,20 @@ function toSession({ title, what, done }) {
     return item;
 }
 
-function showTraining({ monday, days, week, lastWeek, records, goal, plan, lightWeek }) {
+function showReadiness(readiness) {
+    byId("readiness").hidden = !readiness;
+    if (!readiness) return;
+    const { state, advice, fitness, fatigue } = readiness;
+    byId("readiness-state").textContent = readinessTexts[state];
+    byId("readiness-state").dataset.state = state;
+    byId("readiness-advice").textContent = advice;
+    byId("readiness-fitness").textContent = format.count(fitness);
+    byId("readiness-fatigue").textContent = format.count(fatigue);
+}
+
+function showTraining({ monday, days, week, lastWeek, records, goal, plan, lightWeek, readiness }) {
     byId("week-dates").textContent = `${dateText(monday, { day: "numeric", month: "short" })} – ${dateText(days[6].date, { day: "numeric", month: "short" })}`;
+    showReadiness(readiness);
     byId("week-strip").replaceChildren(...days.map(toStripDay));
     byId("week-totals").replaceChildren(...[
         ["training days", format.count(week.days), format.count(lastWeek.days)],
