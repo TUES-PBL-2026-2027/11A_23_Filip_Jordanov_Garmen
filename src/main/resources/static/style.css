@@ -436,3 +436,24 @@ svg.line circle { fill: var(--accent); }
 .month-chart .bar { width: 100%; border-radius: 0.25rem 0.25rem 0 0; background: #ffffff60; }
 .month-chart .top .bar { background: #ffd166; }
 @media (prefers-reduced-motion: reduce) { .slide { animation: none; } }
+
+/* On the iPhone home screen the page covers the whole screen (viewport-fit=cover), so the content
+   stays clear of the notch and the home bar. In a normal browser these insets are zero. */
+.band {
+    padding-left: max(5vw, 1rem, calc((100vw - 76rem) / 2), env(safe-area-inset-left));
+    padding-right: max(5vw, 1rem, calc((100vw - 76rem) / 2), env(safe-area-inset-right));
+}
+.hero.band { padding-top: calc(clamp(1.75rem, 4vw, 3.25rem) + env(safe-area-inset-top)); }
+.hero.welcome { min-height: 100dvh; padding-bottom: calc(clamp(1.75rem, 4vw, 3.25rem) + env(safe-area-inset-bottom)); }
+main:not(.story-frame)::after { content: ""; display: block; height: env(safe-area-inset-bottom); }
+.story { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.story-frame {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+/* The iPhone zooms into a field with text smaller than 16px and does not zoom out again. */
+#goal-form input { font-size: 1rem; }
+
+/* Long words, for example an email or a name without spaces, break so they fit on a narrow phone. */
+#email, .what, .what strong, .people h3, .standings li { overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .details-band li a { grid-template-columns: auto minmax(0, 1fr); } }
