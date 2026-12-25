@@ -75,9 +75,29 @@ class NginxTest {
         assertThat(send("/api/profile", 0).statusCode()).isEqualTo(200);
     }
 
+    /** Behind a proxy that adds HTTPS, each visitor has an own limit, not one limit for all. */
+    @Test
+    void behindAProxyEachVisitorHasAnOwnLimit() throws Exception {
+        List<Integer> first = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            first.add(signIn("203.0.113.1"));
+        }
+
+        assertThat(first).contains(429);
+        assertThat(signIn("203.0.113.2")).isEqualTo(200);
+    }
+
+    private int signIn(String visitor) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(address("/api/signin")).header("X-Forwarded-For", visitor);
+        return http.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private static URI address(String path) {
+        return URI.create("http://" + nginx.getHost() + ":" + nginx.getMappedPort(8080) + path);
+    }
+
     private HttpResponse<Void> send(String path, int bytes) throws IOException, InterruptedException {
-        var address = URI.create("http://" + nginx.getHost() + ":" + nginx.getMappedPort(8080) + path);
-        var request = HttpRequest.newBuilder(address);
+        var request = HttpRequest.newBuilder(address(path));
         if (bytes > 0) {
             request.POST(HttpRequest.BodyPublishers.ofByteArray(new byte[bytes]));
         }

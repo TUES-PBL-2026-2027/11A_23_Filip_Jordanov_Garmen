@@ -59,7 +59,7 @@ mkdir -p ~/.kube && sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod
 export KUBECONFIG=~/.kube/config
 kubectl config rename-context default kind-kinora
 ```
-Put this in `/etc/caddy/Caddyfile`, with your domain. Caddy gets and renews the certificate itself:
+Put this in `/etc/caddy/Caddyfile`, with your domain. Caddy gets and renews the certificate itself. It also tells nginx the visitor's address, which the sign-in limit needs:
 ```
 kinora.example.org {
     reverse_proxy 127.0.0.1:30080

@@ -23,6 +23,6 @@ go_back() {
 
 kubectl kustomize . | sed -E "s#(image: ghcr\.io/.*):latest#\1:$tag#" | kube apply -f -
 kube rollout status statefulset/database --timeout=180s || go_back
-kube rollout status deployment/backend --timeout=240s || go_back
-kube rollout status deployment/frontend --timeout=240s || go_back
+kube rollout status deployment/backend --timeout=660s || go_back
+kube rollout status deployment/frontend --timeout=660s || go_back
 kube get pods -o wide

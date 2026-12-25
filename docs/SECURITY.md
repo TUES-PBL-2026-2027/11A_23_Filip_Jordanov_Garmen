@@ -40,8 +40,9 @@ for known vulnerabilities, and the files in `k8s/` were not reviewed.
 
 - Set `WEB_ADDRESSES=https://the-domain`. Fixes 2 and 6 depend on it.
 - Do not set `GARMIN_API_KEY` on the public server.
-- Use HTTPS in front of nginx. If that is another proxy, nginx sees only its address, so **all visitors share the
-  limit of fix 8**. Add `set_real_ip_from <address of the proxy>;` and `real_ip_header X-Forwarded-For;`.
+- Use HTTPS in front of nginx. nginx takes the visitor's address from a proxy on the same computer or a private
+  network, so each visitor has an own limit. Open only the proxy to the internet. A client that reaches nginx from a
+  private address can claim any address and pass the limit of fix 8.
 - **Anybody who knows an email can lock its password sign-in for 15 minutes** with 5 wrong passwords. Keep the
   email of the jury test account private. A passkey sign-in is not locked.
 
