@@ -112,7 +112,7 @@ A web app that shows a user's Garmin data in personal dashboards.
 - The first sync reads the full history. Later syncs read at least the last 30 days.
 
 ## Dashboard
-- Kinora is mostly for skiing. It has three tabs with their own landscapes: Skiing, Cycling, and All activities.
+- Kinora is mostly for skiing. It has three main tabs: Skiing, Cycling, and All activities. All pages share one plain look.
 - The title uses the first name from the profile.
 - Alpine distance counts only ski runs. Backcountry distance counts the whole tour.
 - Cycling is one group: road, mountain, enduro, and all other bike types.
