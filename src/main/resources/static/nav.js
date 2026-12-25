@@ -2,6 +2,51 @@
 
 const tabKey = tab => tab.preset ?? `T${tab.id}`;
 const presetNames = { SKIING: "Skiing", CYCLING: "Cycling" };
+const shortNames = { ALL: "All", MINE: "Dashboard" };
+
+/** The pictures of the tabs on a phone, drawn with lines. */
+const tabPictures = {
+    SKIING: "M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.4 9.9L6.8 9L5.9 5.6M20.6 9.9L17.2 9l.9-3.4M3.4 14.1L6.8 15l-.9 3.4M20.6 14.1L17.2 15l.9 3.4",
+    CYCLING: "M6 19.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM18 19.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM6 15.5l4-7h6l2 7M10 8.5l3 7H6M14.5 5H17",
+    ALL: "M2.5 12.5H7l3-8 4.5 15 2.5-7h4.5",
+    MINE: "M4 4h6.5v6.5H4ZM13.5 4H20v6.5h-6.5ZM4 13.5h6.5V20H4ZM13.5 13.5H20V20h-6.5Z",
+    FRIENDS: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.3a3.5 3.5 0 0 1 0 6.4M17.5 14.3c2.4.6 4 2.7 4 5.7",
+    CUSTOM: "M6 4h12v17l-6-4-6 4Z"
+};
+
+function picture(d) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
+}
+
+/**
+ * The button with three dots and its menu. A phone has no room for the links in the header.
+ * The browser closes the menu when the user touches the page beside it.
+ */
+function addMoreMenu(header) {
+    if (!header || header.querySelector(".more-button")) return;
+    const button = element("button", "more-button push");
+    button.type = "button";
+    button.setAttribute("popovertarget", "more-menu");
+    button.setAttribute("aria-label", "More");
+    button.append(picture("M5 12h.01M12 12h.01M19 12h.01"));
+    const menu = element("nav", "more-menu");
+    menu.id = "more-menu";
+    menu.popover = "auto";
+    menu.setAttribute("aria-label", "More pages");
+    menu.append(...[["Your year", "year.html"], ["Profile and gear", "profile.html"],
+        ["Import files", "import.html"], ["Settings", "settings.html"]].map(([text, href]) => {
+        const link = element("a", "", text);
+        link.href = href;
+        return link;
+    }));
+    header.append(button, menu);
+}
 
 function gearIcon() {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -21,7 +66,7 @@ async function showNav(box, { current, buttons = false } = {}) {
     const { tabs } = await getJson("/api/tabs");
     const item = (key, text, look, href) => {
         const isButton = buttons && !href;
-        const result = element(isButton ? "button" : "a", "button", text);
+        const result = element(isButton ? "button" : "a", "button");
         if (isButton) {
             result.type = "button";
             result.className = "";
@@ -31,6 +76,10 @@ async function showNav(box, { current, buttons = false } = {}) {
             if (key === current) result.setAttribute("aria-current", "page");
         }
         result.dataset.sport = look;
+        // A wide screen shows the whole name. A phone shows the picture and a short name.
+        const icon = element("span", "icon");
+        icon.append(picture(tabPictures[look] ?? tabPictures.CUSTOM));
+        result.append(icon, element("span", "full", text), element("span", "short", shortNames[key] ?? text));
         return result;
     };
     const edit = element("a", "edit-tabs");
@@ -44,5 +93,6 @@ async function showNav(box, { current, buttons = false } = {}) {
         item("MINE", "My dashboard", "MINE", "my.html"),
         item("FRIENDS", "Friends", "FRIENDS", "friends.html"),
         edit);
+    addMoreMenu(document.querySelector(".hero > .row"));
     return tabs;
 }

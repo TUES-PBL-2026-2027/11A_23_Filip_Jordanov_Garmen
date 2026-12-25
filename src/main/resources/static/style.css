@@ -418,8 +418,6 @@ main:not(.story-frame)::after { content: ""; display: block; height: env(safe-ar
 
 /* Phone: the title has its own line, and the links stay together below it. */
 @media (max-width: 40rem) {
-    .tabs { width: 100%; }
-    .hero .tabs :is(button, a) { flex: 1 0 auto; justify-content: center; padding-inline: 0.625rem; }
     .hero .row:has(> h1) > h1 { flex-basis: 100%; }
     .hero .row > .button { padding-inline: 0; margin-right: 0.75rem; min-height: 2rem; }
     #groups > .group { padding-left: 0; border-left: 0; }
@@ -440,3 +438,130 @@ main:not(.story-frame)::after { content: ""; display: block; height: env(safe-ar
 /* The resort filters, under the totals. */
 .resorts { margin-top: 1.25rem; }
 #resort-line, #resort-form { margin-top: 0.75rem; }
+
+/* Tabs as pictures, the phone menu, and the week strip are only for a phone. */
+.tabs :is(.icon, .short), .more-button, .more-menu, .week-strip { display: none; }
+
+/* Phone. This block is last, so it wins over the rules above. */
+@media (max-width: 40rem) {
+    .band, .hero.band { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+    .band { padding-block: 1.25rem; margin-bottom: 0.5rem; }
+    .hero.band { padding-top: calc(0.875rem + env(safe-area-inset-top)); }
+
+    /* Header: the title and one button with everything else. */
+    .hero .row:has(> .more-button) { flex-wrap: nowrap; gap: 0.5rem; }
+    .hero .row:has(> .more-button) > h1 { flex: 1 1 auto; font-size: 1.375rem; }
+    body:has(#sports) .hero .row > a.button { display: none; } /* hidden from the start, so nothing jumps */
+    .hero .row > #sync { min-height: 2.5rem; }
+    .more-button { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; margin-right: -0.5rem; border-color: transparent; border-radius: 50%; }
+    .more-button svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+    .more-menu:popover-open { display: grid; position: fixed; inset: calc(env(safe-area-inset-top) + 3.75rem) 0.75rem auto auto; min-width: 13rem; margin: 0; padding: 0.375rem; border: 1px solid var(--line); border-radius: 0.75rem; color: var(--ink); background: var(--page); box-shadow: 0 16px 40px rgb(0 0 0 / 0.4); }
+    .more-menu a { display: flex; align-items: center; min-height: 3rem; padding: 0 0.875rem; border-radius: 0.5rem; font-weight: 550; text-decoration: none; }
+    .more-menu a:active { background: var(--hover); }
+
+    /* Tabs on the sign-in page fill the width. */
+    .tabs { width: 100%; }
+    .hero .tabs :is(button, a) { flex: 1 0 auto; justify-content: center; padding-inline: 0.625rem; }
+
+    /* The tabs of the dashboard are a bar at the bottom, where the thumb is. Many tabs scroll sideways. */
+    #sports { position: fixed; z-index: 30; inset: auto 0 0 0; flex-wrap: nowrap; gap: 0; width: auto; max-width: none; margin: 0;
+        padding: 0.375rem env(safe-area-inset-right) calc(0.25rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+        overflow-x: auto; scrollbar-width: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--page); }
+    #sports :is(button, a) { flex: 1 0 3.75rem; flex-direction: column; justify-content: center; gap: 0.125rem; min-height: 3.25rem; padding: 0 0.125rem; font-size: 0.6875rem; line-height: 1.3; }
+    #sports :is(button, a):hover { background: none; }
+    #sports :is([aria-pressed="true"], [aria-current="page"]) { background: none; color: var(--ink); font-weight: 700; }
+    #sports :is(.full, .edit-tabs) { display: none; }
+    #sports .short { display: block; max-width: 4.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #sports .icon { display: grid; place-items: center; width: 3.25rem; height: 1.875rem; border-radius: 1rem; }
+    #sports .icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #sports :is([aria-pressed="true"], [aria-current="page"]) .icon { background: var(--ink); color: var(--page); }
+    body:has(#top:not([hidden]) #sports, .hero > #sports) { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+    .menu { z-index: 40; }
+    .lifted { z-index: 40; }
+
+    /* Period and source, then the numbers. */
+    .hero .row:has(> #period) { margin-top: 0.75rem; }
+    .totals { gap: 0.75rem; margin-top: 1rem; }
+    #top > .totals > div:first-child { display: flex; flex-basis: 100%; align-items: baseline; gap: 0.5rem; }
+    .days { font-size: 3rem; }
+    #groups { display: grid; flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+    #groups > :only-child { grid-column: 1 / -1; }
+    #groups > .group:not(:only-child) { padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: 0.75rem; }
+    #groups > .group:not(:only-child) .figures { flex-direction: column; gap: 0.125rem; margin-top: 0.375rem; }
+    #groups > .group:not(:only-child) .figures div { flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 0.375rem; }
+    #groups .figures dd { font-size: 1.1875rem; }
+    #groups .figures dt { line-height: 1.3; }
+    #groups .figures dd { flex: none; }
+    .resorts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0.875rem -1rem 0; padding: 0 1rem; }
+    .resorts button { flex: none; min-height: 2.25rem; border-radius: 2rem; white-space: nowrap; }
+
+    /* This week */
+    .week .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem 1rem; margin-top: 0.875rem; }
+    .week .figures dd:not(.before) { font-size: 1.1875rem; }
+    .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+    .week-strip li { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; padding: 0.375rem 0 0.25rem; border: 1px solid var(--line); border-radius: 0.625rem; font-size: 0.75rem; }
+    .week-strip li.today { border-color: var(--accent); background: var(--hover); }
+    .week-strip strong { font-size: 0.9375rem; }
+    .strip-dots { display: flex; justify-content: center; align-items: center; gap: 0.1875rem; height: 0.625rem; }
+    .strip-dots .swatch { width: 0.5rem; height: 0.5rem; margin: 0; }
+    .strip-dots .ahead { width: 0.5rem; height: 0.5rem; border: 1.5px solid var(--muted); border-radius: 50%; }
+    .week-days { margin-top: 0.75rem; }
+    .week-days li.rest:not(.today) { display: none; }
+    .records { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+    .records a { font-size: 0.75rem; line-height: 1.35; }
+    .records strong { font-size: 1.0625rem; }
+
+    /* The chart shows more columns at once. It still opens on the newest. */
+    button.column { flex-basis: 3.5rem; }
+    .stack { height: 9rem; }
+    .date { font-size: 0.75rem; }
+
+    /* Trophies are tiles, two per row. */
+    .trophies ul:not(.menu) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin-top: 1rem; }
+    .trophies ul:not(.menu) > li { padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: 0.75rem; }
+    .trophies h3 { line-height: 1.3; }
+    .places a { padding: 0.25rem 0 0; }
+    .places li:first-child strong { font-size: 1.25rem; }
+    .places .where { font-size: 0.75rem; line-height: 1.4; }
+
+    /* The list of activities: two lines per activity. The sort buttons scroll sideways. */
+    #activities, #activities tbody { display: block; }
+    #activities thead, #activities thead tr { display: flex; }
+    #activities thead { overflow-x: auto; scrollbar-width: none; }
+    #activities thead tr { gap: 0.375rem; }
+    #activities thead th { flex: none; padding: 0; border: 0; }
+    #list-band .menu-label { display: none; }
+    #activities thead th button { min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 2rem; white-space: nowrap; }
+    #activities thead th[aria-sort] button { border-color: var(--ink); background: var(--ink); color: var(--page); }
+    #activities tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name distance" "type date time"; column-gap: 0.625rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
+    #activities tbody td { padding: 0; border: 0; font-size: 0.8125rem; color: var(--muted); }
+    #activities tbody td:nth-child(1) { grid-area: date; }
+    #activities tbody td:nth-child(2) { grid-area: name; font-size: 0.9375rem; color: var(--ink); white-space: normal; }
+    #activities tbody td:nth-child(3) { grid-area: type; }
+    #activities tbody td:nth-child(4) { grid-area: distance; font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
+    #activities tbody td:nth-child(5) { grid-area: time; }
+    #activities tbody td:nth-child(n + 6) { display: none; }
+
+    /* The page of one activity */
+    .hero.one > nav:not(.tabs) .push { margin-left: auto; }
+    .hero.one > nav:not(.tabs) .button { min-height: 2.25rem; }
+    .hero.one > nav:not(.tabs) { flex-wrap: nowrap; gap: 0.5rem; }
+    .row.title:not(form) { flex-wrap: nowrap; align-items: flex-start; margin-top: 1rem; }
+    .row.title:not(form) h1 { flex: 1 1 auto; font-size: 1.375rem; }
+    #rename, #resort-change { flex: none; min-height: 2rem; padding: 0.125rem 0.625rem; font-size: 0.8125rem; }
+    .hero.one .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem 1rem; margin-top: 1.25rem; }
+    .map-box { margin-inline: -1rem; }
+    .map { height: 62vh; border-inline: 0; border-radius: 0; }
+
+    /* My dashboard: small cards two per row, wider cards on their own row. */
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin-top: 1rem; }
+    .tile { padding: 0.875rem; border-radius: 0.75rem; }
+    .tile.MEDIUM, .tile.LARGE { grid-column: 1 / -1; }
+    .tile.SMALL .big { font-size: 2rem; }
+
+    /* Settings: a row stays one line. */
+    .sortable > .row { flex-wrap: nowrap; gap: 0.625rem; }
+    .sortable > .row > strong { flex: 1 1 auto; }
+    .sortable > .row > label.push { flex: none; margin-left: auto; }
+    .sortable > .row > input:not([type="checkbox"]) { flex: 1 1 6rem; }
+}

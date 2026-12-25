@@ -20,8 +20,23 @@ function toDay({ date, activities, suggestion }) {
         item.append(element("span", `effort ${suggestion.effort}`, effortTexts[suggestion.effort]),
             element("span", "muted", suggestion.what));
     } else if (activities.length === 0) {
+        item.classList.add("rest");
         item.append(element("span", "muted", "Rest"));
     }
+    return item;
+}
+
+/** The week at a glance on a phone: one small column per day, with a dot per activity. The list says the rest. */
+function toStripDay({ date, activities, suggestion }) {
+    const item = element("li", date === localToday() ? "today" : "");
+    item.append(element("span", "muted", dateText(date, { weekday: "narrow" })),
+        element("strong", "", dateText(date, { day: "numeric" })));
+    const dots = element("span", "strip-dots");
+    dots.append(...activities.map(activity => element("span", `swatch ${activity.category}`)));
+    if (activities.length === 0 && suggestion && suggestion.effort !== "REST") {
+        dots.append(element("span", `ahead ${suggestion.effort}`));
+    }
+    item.append(dots);
     return item;
 }
 
@@ -72,6 +87,7 @@ function toSession({ title, what, done }) {
 
 function showTraining({ monday, days, week, lastWeek, records, goal, plan, lightWeek }) {
     byId("week-dates").textContent = `${dateText(monday, { day: "numeric", month: "short" })} – ${dateText(days[6].date, { day: "numeric", month: "short" })}`;
+    byId("week-strip").replaceChildren(...days.map(toStripDay));
     byId("week-totals").replaceChildren(...[
         ["training days", format.count(week.days), format.count(lastWeek.days)],
         ["active", format.time(week.seconds), format.time(lastWeek.seconds)],
